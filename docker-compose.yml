@@ -1,0 +1,238 @@
+# OpsPilot: the full application plus its telemetry stack.
+#
+#   cp .env.example .env     # then set POSTGRES_PASSWORD
+#   docker compose up -d --build
+#   open http://localhost:8080
+#
+# Data flow: simulator --OTLP--> collector --> Tempo (traces), Loki (logs), Prometheus (metrics)
+#            backend queries those three and stores incidents/investigations in PostgreSQL.
+#
+# SAFETY: every published port is bound to 127.0.0.1. The API requires bearer tokens (see OPSPILOT_AUTH_USERS)
+# but is plain HTTP, and the simulator's /faults and /actions endpoints are unauthenticated by design.
+# Do not change these bindings to 0.0.0.0 or expose the stack to a network without TLS and a real gateway.
+
+x-simulator: &simulator
+  build:
+    context: .
+    dockerfile: simulator/Dockerfile
+  restart: unless-stopped
+  environment: &simulator-env
+    OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+    OTEL_METRIC_EXPORT_INTERVAL: "5000" # ms; the SDK default (60s) would delay metrics in the demo
+    OPSPILOT_SIM_TIMEOUT_S: "1.0"
+
+services:
+  # ---- application -------------------------------------------------------------------------
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: opspilot
+      POSTGRES_DB: opspilot
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copy .env.example to .env and set POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U opspilot -d opspilot"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      OPSPILOT_DATABASE_URL: postgresql+psycopg://opspilot:${POSTGRES_PASSWORD}@postgres:5432/opspilot
+      OPSPILOT_PROMETHEUS_URL: http://prometheus:9090
+      OPSPILOT_LOKI_URL: http://loki:3100
+      OPSPILOT_TEMPO_URL: http://tempo:3200
+      OPSPILOT_SIMULATOR_URLS: '{"gateway":"http://gateway:8001","orders":"http://orders:8002","payments":"http://payments:8003"}'
+      OPSPILOT_LLM_PROVIDER: ${OPSPILOT_LLM_PROVIDER:-stub}
+      OPSPILOT_LLM_MODEL: ${OPSPILOT_LLM_MODEL:-claude-sonnet-5-5}
+      OPSPILOT_ANTHROPIC_API_KEY: ${OPSPILOT_ANTHROPIC_API_KEY:-}
+      OPSPILOT_AUTH_USERS: ${OPSPILOT_AUTH_USERS:?copy .env.example to .env and set OPSPILOT_AUTH_USERS}
+      OPSPILOT_OTLP_ENDPOINT: http://otel-collector:4318 # OpsPilot's own telemetry
+      OTEL_METRIC_EXPORT_INTERVAL: "5000"
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      otel-collector:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
+  # ---- simulated microservices (gateway -> orders -> payments) --------------------------------
+  payments:
+    <<: *simulator
+    command: ["python", "-m", "simulator.run", "payments", "--port", "8003"]
+    ports:
+      - "127.0.0.1:8003:8003"
+    depends_on:
+      otel-collector:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8003/health', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 10
+
+  orders:
+    <<: *simulator
+    command: ["python", "-m", "simulator.run", "orders", "--port", "8002"]
+    environment:
+      <<: *simulator-env
+      OPSPILOT_PAYMENTS_URL: http://payments:8003
+    ports:
+      - "127.0.0.1:8002:8002"
+    depends_on:
+      payments:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 10
+
+  gateway:
+    <<: *simulator
+    command: ["python", "-m", "simulator.run", "gateway", "--port", "8001"]
+    environment:
+      <<: *simulator-env
+      OPSPILOT_ORDERS_URL: http://orders:8002
+    ports:
+      - "127.0.0.1:8001:8001"
+    depends_on:
+      orders:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 10
+
+  # ---- telemetry stack ---------------------------------------------------------------------------
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.116.1
+    restart: unless-stopped
+    command: ["--config=/etc/otelcol/collector.yaml"]
+    volumes:
+      - ./deploy/otel/collector.yaml:/etc/otelcol/collector.yaml:ro
+    ports:
+      - "127.0.0.1:4318:4318" # OTLP/HTTP (host-run simulators and the integration tests)
+    # The collector image has no shell, so it cannot have a container health check; it retries
+    # exports to Tempo/Loki until they are ready. Its readiness is observable via Prometheus.
+    depends_on:
+      tempo:
+        condition: service_healthy
+      loki:
+        condition: service_healthy
+
+  tempo:
+    image: grafana/tempo:2.7.1
+    restart: unless-stopped
+    command: ["-config.file=/etc/tempo/tempo.yaml"]
+    volumes:
+      - ./deploy/tempo/tempo.yaml:/etc/tempo/tempo.yaml:ro
+      - tempodata:/var/tempo
+    ports:
+      - "127.0.0.1:3200:3200" # query API
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3200/ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 20s
+
+  loki:
+    image: grafana/loki:3.4.2
+    restart: unless-stopped
+    command: ["-config.file=/etc/loki/loki.yaml"]
+    volumes:
+      - ./deploy/loki/loki.yaml:/etc/loki/loki.yaml:ro
+      - lokidata:/loki
+    ports:
+      - "127.0.0.1:3100:3100" # query API + native OTLP ingest at /otlp
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3100/ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 20s
+
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      - ./deploy/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - promdata:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9090/-/ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+    depends_on:
+      otel-collector:
+        condition: service_started
+
+  grafana:
+    image: grafana/grafana:11.5.2
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?copy .env.example to .env and set GRAFANA_ADMIN_PASSWORD}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - grafanadata:/var/lib/grafana
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/grafana/dashboards:/var/lib/grafana-dashboards:ro
+    ports:
+      - "127.0.0.1:3000:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 20s
+    depends_on:
+      prometheus:
+        condition: service_healthy
+      loki:
+        condition: service_healthy
+      tempo:
+        condition: service_healthy
+
+volumes:
+  grafanadata:
+  pgdata:
+  tempodata:
+  lokidata:
+  promdata:

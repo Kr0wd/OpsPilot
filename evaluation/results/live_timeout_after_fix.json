@@ -1,0 +1,99 @@
+{
+  "mode": "live",
+  "llm": "stub",
+  "trials": 1,
+  "settle_seconds": 35.0,
+  "created_at": "2026-11-25T09:49:47+00:00",
+  "aggregate": {
+    "runs": 2,
+    "exact_match_accuracy": 1.0,
+    "exact_match_accuracy_excluding_masked": 1.0,
+    "masked_scenario_runs": 0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "true_positives": 2,
+    "false_positives": 0,
+    "false_negatives": 0,
+    "top1_hit_rate_on_fault_scenarios": 1.0,
+    "false_alarm_rate_on_no_fault_scenarios": null,
+    "citation_validity": 1.0,
+    "mean_confidence_correct": 0.85,
+    "mean_confidence_incorrect": null,
+    "mean_investigation_seconds": 6.2855
+  },
+  "results": [
+    {
+      "scenario": "timeout orders->payments",
+      "expected": [
+        [
+          "dependency_timeout",
+          "payments"
+        ]
+      ],
+      "hypotheses": [
+        {
+          "category": "dependency_timeout",
+          "service": "payments",
+          "confidence": 0.85,
+          "evidence_ids": [
+            "6f286a2e-c24f-47ac-a9bf-34e35e48e63e",
+            "b11eaadd-31cd-4282-ab36-396305452d52",
+            "a9f70934-b918-4ec7-9420-04e610b27a30",
+            "4e23e8cb-f928-4037-8f80-8926c102808c",
+            "f75f0d1f-36bb-4836-9e91-9e96801f1cb3"
+          ]
+        }
+      ],
+      "evidence_ids": 11,
+      "outcome": "root_cause_identified",
+      "seconds": 6.298,
+      "trial": 0,
+      "masked": "",
+      "predicted": [
+        [
+          "dependency_timeout",
+          "payments"
+        ]
+      ],
+      "exact": true
+    },
+    {
+      "scenario": "timeout gateway->orders",
+      "expected": [
+        [
+          "dependency_timeout",
+          "orders"
+        ]
+      ],
+      "hypotheses": [
+        {
+          "category": "dependency_timeout",
+          "service": "orders",
+          "confidence": 0.85,
+          "evidence_ids": [
+            "2bc2c2f4-9e6e-4c83-a698-4190e75e78ae",
+            "6f117691-6688-4ef1-a636-ce2860f73cf2",
+            "639e8e7e-9410-451c-87c1-40514380dfe7",
+            "398166cf-5f28-4a5a-bab4-e95cb8a14414",
+            "d33fd888-9709-42cd-b046-501238a8450c",
+            "d6f6562b-2e80-4d85-a09e-5e42ce51ecea",
+            "539480ca-29d9-48ce-8fe9-3513fee550d0"
+          ]
+        }
+      ],
+      "evidence_ids": 12,
+      "outcome": "root_cause_identified",
+      "seconds": 6.273,
+      "trial": 0,
+      "masked": "",
+      "predicted": [
+        [
+          "dependency_timeout",
+          "orders"
+        ]
+      ],
+      "exact": true
+    }
+  ]
+}

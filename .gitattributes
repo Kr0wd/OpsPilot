@@ -1,0 +1,3 @@
+# Keep text files LF on every platform (the shell script and Dockerfile break with CRLF on Linux).
+* text=auto eol=lf
+*.png binary

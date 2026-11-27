@@ -1,0 +1,555 @@
+{
+  "mode": "live",
+  "llm": "stub",
+  "trials": 1,
+  "settle_seconds": 35.0,
+  "created_at": "2026-11-25T07:59:12+00:00",
+  "aggregate": {
+    "runs": 14,
+    "exact_match_accuracy": 0.8571,
+    "exact_match_accuracy_excluding_masked": 0.9231,
+    "masked_scenario_runs": 1,
+    "precision": 0.9333,
+    "recall": 0.9333,
+    "f1": 0.9333,
+    "true_positives": 14,
+    "false_positives": 1,
+    "false_negatives": 1,
+    "top1_hit_rate_on_fault_scenarios": 0.9167,
+    "false_alarm_rate_on_no_fault_scenarios": 0.0,
+    "citation_validity": 1.0,
+    "mean_confidence_correct": 0.9143,
+    "mean_confidence_incorrect": 0.85,
+    "mean_investigation_seconds": 6.3036
+  },
+  "results": [
+    {
+      "scenario": "db_failure@payments",
+      "expected": [
+        [
+          "db_failure",
+          "payments"
+        ]
+      ],
+      "hypotheses": [
+        {
+          "category": "db_failure",
+          "service": "payments",
+          "confidence": 0.95,
+          "evidence_ids": [
+            "b6bdfb68-109b-41c2-a502-77b2431ae31e",
+            "52adfa5b-835c-430b-9694-176377091ccf",
+            "ed148e6f-7ed5-4f61-b3cc-39e105163cfe",
+            "8bc663c5-0c77-4649-83d8-f66db92fe8f7",
+            "3b562208-f306-42ae-880e-fb2fbfa4072c",
+            "b471e31a-e02b-434c-88f1-e724dbb186fe",
+            "986e512e-7fc0-417e-a969-ab5fb13a4630"
+          ]
+        }
+      ],
+      "evidence_ids": 17,
+      "outcome": "root_cause_identified",
+      "seconds": 6.253,
+      "trial": 0,
+      "masked": "",
+      "predicted": [
+        [
+          "db_failure",
+          "payments"
+        ]
+      ],
+      "exact": true
+    },
+    {
+      "scenario": "db_failure@orders",
+      "expected": [
+        [
+          "db_failure",
+          "orders"
+        ]
+      ],
+      "hypotheses": [
+        {
+          "category": "db_failure",
+          "service": "orders",
+          "confidence": 0.95,
+          "evidence_ids": [
+            "1106778e-c2af-4b59-a35b-259ac094b069",
+            "80aa8577-c988-4679-8cce-009c35dbadb8",
+            "b3f865c6-e98c-4067-80fa-13bd0e0479f0",
+            "1b9a92fb-6146-4e04-b418-aa96f4625a13",
+            "3072bd4c-5f38-4cf6-aa12-2d0ec4d883d5",
+            "2478378f-4111-4a5b-b8c6-40bd3daf2668",
+            "bbe3009e-4e39-48a2-8613-67b0aaa3a6e9"
+          ]
+        }
+      ],
+      "evidence_ids": 18,
+      "outcome": "root_cause_identified",
+      "seconds": 6.28,
+      "trial": 0,
+      "masked": "",
+      "predicted": [
+        [
+          "db_failure",
+          "orders"
+        ]
+      ],
+      "exact": true
+    },
+    {
+      "scenario": "redis_outage@orders",
+      "expected": [
+        [
+          "redis_outage",
+          "orders"
+        ]
+      ],
+      "hypotheses": [
+        {
+          "category": "redis_outage",
+          "service": "orders",
+          "confidence": 0.85,
+          "evidence_ids": [
+            "2ebb19b9-214b-4026-8fa3-b9b62a5ca301",
+            "168b2866-8511-4d2b-9dae-b3803c164869",
+            "ef45aeb9-3874-443b-b028-5bf45e18e60b",
+            "c374485d-51b9-4d81-a40f-e39359337f2b",
+            "a38a81a1-19ab-4a87-8730-3bc16cb4033d"
+          ]
+        }
+      ],
+      "evidence_ids": 16,
+      "outcome": "root_cause_identified",
+      "seconds": 6.246,
+      "trial": 0,
+      "masked": "",
+      "predicted": [
+        [
+          "redis_outage",
+          "orders"
+        ]
+      ],
+      "exact": true
+    },
+    {
+      "scenario": "timeout orders->payments",
+      "expected": [
+        [
+          "dependency_timeout",
+          "payments"
+        ]
+      ],
+      "hypotheses": [
+        {
+          "category": "dependency_timeout",
+          "service": "orders",
+          "confidence": 0.85,
+          "evidence_ids": [
+            "21ea363f-a8a7-4910-a9c9-c858a784dcf2",
+            "db1fade8-1c0d-4b3d-b03e-01abe43cb218",
+            "5ffbb112-a17f-4231-8949-542601e8f220",
+            "d527abf4-b719-46ec-b27c-2c8510a888ef",
+            "10e3b10c-a816-4079-9024-a3ec8a629739",
+            "27258a00-19d4-403e-aeac-1e703b105f39"
+          ]
+        },
+        {
+          "category": "dependency_timeout",
+          "service": "payments",
+          "confidence": 0.85,
+          "evidence_ids": [
+            "cb6414c6-d879-47aa-9c8b-bddaeaaff216",
+            "31d86976-f0d0-42d7-9cd2-d3aa58db7b10",
+            "5ffbb112-a17f-4231-8949-542601e8f220",
+            "d527abf4-b719-46ec-b27c-2c8510a888ef",
+            "10e3b10c-a816-4079-9024-a3ec8a629739",
+            "49307008-45ff-4ac5-9b57-90d23a3e6ef0",
+            "ff713287-9a19-468f-9c8f-07ccc867d4c7"
+          ]
+        }
+      ],
+      "evidence_ids": 22,
+      "outcome": "root_cause_identified",
+      "seconds": 6.346,
+      "trial": 0,
+      "masked": "",
+      "predicted": [
+        [
+          "dependency_timeout",
+          "orders"
+        ],
+        [
+          "dependency_timeout",
+          "payments"
+        ]
+      ],
+      "exact": false
+    },
+    {
+      "scenario": "timeout gateway->orders",
+      "expected": [
+        [
+          "dependency_timeout",
+          "orders"
+        ]
+      ],
+      "hypotheses": [
+        {
+          "category": "dependency_timeout",
+          "service": "orders",
+          "confidence": 0.85,
+          "evidence_ids": [
+            "4734796a-0ec1-430f-b434-8366b57d36b2",
+            "b2ac738c-97c3-4e03-b15d-21e881aee03c",
+            "2ba98b4f-5c3c-41fb-ab18-b1b7b06f638a",
+            "c55efad0-e32d-4e8d-93aa-e50c18e999ea",
+            "efe7e011-4f5c-4228-aea0-cd76b652a0b0",
+            "c0b3d65b-c7e1-4292-a1c6-9d8eb4a0cd04",
+            "8fa17815-327c-4a94-937c-c15913c02aaf"
+          ]
+        }
+      ],
+      "evidence_ids": 22,
+      "outcome": "root_cause_identified",
+      "seconds": 6.239,
+      "trial": 0,
+      "masked": "",
+      "predicted": [
+        [
+          "dependency_timeout",
+          "orders"
+        ]
+      ],
+      "exact": true
+    },
+    {
+      "scenario": "config_error@payments",
+      "expected": [
+        [
+          "config_error",
+          "payments"
+        ]
+      ],
+      "hypotheses": [
+        {
+          "category": "config_error",
+          "service": "payments",
+          "confidence": 0.95,
+          "evidence_ids": [
+            "be0e1df4-c466-4539-8167-6f5886f23742",
+            "a17fb929-f69f-43d9-beb4-c073b8c63f35",
+            "3e6a77e7-e26b-4cdf-bbc5-9052b20ad3f2",
+            "5e44ed2b-bd0a-4a59-b5b4-d2c6cd5c5ab2",
+            "faf411b6-e7cf-4554-aaa6-6020d63af56b"
+          ]
+        }
+      ],
+      "evidence_ids": 25,
+      "outcome": "root_cause_identified",
+      "seconds": 6.337,
+      "trial": 0,
+      "masked": "",
+      "predicted": [
+        [
+          "config_error",
+          "payments"
+        ]
+      ],
+      "exact": true
+    },
+    {
+      "scenario": "config_error@orders",
+      "expected": [
+        [
+          "config_error",
+          "orders"
+        ]
+      ],
+      "hypotheses": [
+        {
+          "category": "config_error",
+          "service": "orders",
+          "confidence": 0.95,
+          "evidence_ids": [
+            "47b225fc-6641-4afa-bc47-70aedecc9e99",
+            "0af16625-530f-422a-8ee2-8a61193e45ed",
+            "f5f8eb4b-e9f3-46e6-ac65-8a6e26e9f63b",
+            "4433d18b-5c96-408d-8c36-35efc67f4b65",
+            "65aa30e4-f8b2-47fa-9c4e-139b6e78e392",
+            "8bad85bf-3975-4b59-8f84-d6e3aecef640"
+          ]
+        }
+      ],
+      "evidence_ids": 25,
+      "outcome": "root_cause_identified",
+      "seconds": 6.261,
+      "trial": 0,
+      "masked": "",
+      "predicted": [
+        [
+          "config_error",
+          "orders"
+        ]
+      ],
+      "exact": true
+    },
+    {
+      "scenario": "config_error@gateway",
+      "expected": [
+        [
+          "config_error",
+          "gateway"
+        ]
+      ],
+      "hypotheses": [
+        {
+          "category": "config_error",
+          "service": "gateway",
+          "confidence": 0.85,
+          "evidence_ids": [
+            "afd146b0-4101-41c7-82f8-15710bdd8476",
+            "526106bf-6d62-49ff-b040-b50fa05e35aa",
+            "62b2a396-5ab5-4933-bd7d-2121ca119444",
+            "22eab704-ca8a-4154-8d6c-92c6b344ca83"
+          ]
+        }
+      ],
+      "evidence_ids": 23,
+      "outcome": "root_cause_identified",
+      "seconds": 6.234,
+      "trial": 0,
+      "masked": "",
+      "predicted": [
+        [
+          "config_error",
+          "gateway"
+        ]
+      ],
+      "exact": true
+    },
+    {
+      "scenario": "multi: redis@orders + db@payments",
+      "expected": [
+        [
+          "db_failure",
+          "payments"
+        ],
+        [
+          "redis_outage",
+          "orders"
+        ]
+      ],
+      "hypotheses": [
+        {
+          "category": "redis_outage",
+          "service": "orders",
+          "confidence": 0.95,
+          "evidence_ids": [
+            "4861a615-5099-4efd-8811-2f651b5a0669",
+            "bf52355f-5042-411a-8ae8-6b1d73f5f616",
+            "b97f70c2-03c5-482d-aa1c-86cf45f57819",
+            "c1d48963-22ae-43b7-8349-93ce4b06de25",
+            "800cad85-d693-41a0-9318-63ae2ae32863",
+            "c1225daa-c3dc-4c0a-be20-3688b1070ca3",
+            "031ee598-57e6-4d4c-a63a-a407cc7343cc"
+          ]
+        },
+        {
+          "category": "db_failure",
+          "service": "payments",
+          "confidence": 0.95,
+          "evidence_ids": [
+            "5d06eb75-48d1-4be9-8df6-4192ef6cc8d8",
+            "7a9c157d-2f9e-4baf-a798-1769935e979c",
+            "a4ee0985-446e-4a4b-aa0b-91b7a5f7f710",
+            "b97f70c2-03c5-482d-aa1c-86cf45f57819",
+            "c1d48963-22ae-43b7-8349-93ce4b06de25",
+            "800cad85-d693-41a0-9318-63ae2ae32863",
+            "663cc0ff-7e7e-4467-b040-566573b20b96",
+            "9fd26367-02f4-4031-b9eb-72cea3900afd",
+            "981b58fc-79b4-44e2-b0d5-c10a742cebc6"
+          ]
+        }
+      ],
+      "evidence_ids": 36,
+      "outcome": "root_cause_identified",
+      "seconds": 6.422,
+      "trial": 0,
+      "masked": "",
+      "predicted": [
+        [
+          "db_failure",
+          "payments"
+        ],
+        [
+          "redis_outage",
+          "orders"
+        ]
+      ],
+      "exact": true
+    },
+    {
+      "scenario": "multi: config@gateway + db@payments",
+      "expected": [
+        [
+          "config_error",
+          "gateway"
+        ],
+        [
+          "db_failure",
+          "payments"
+        ]
+      ],
+      "hypotheses": [
+        {
+          "category": "config_error",
+          "service": "gateway",
+          "confidence": 0.85,
+          "evidence_ids": [
+            "5ba9ab4c-f594-4f4e-b386-5d5e57a8b005",
+            "59e2ad89-f2c2-4819-ba10-02cc383efb85",
+            "cf9dc09c-b7a1-4d5c-9ad2-ee6ce784f891",
+            "38dd02e4-b376-460e-a648-a6f0416682a8",
+            "9ff71199-5dc8-42ac-b16e-3f8b12fb32dc",
+            "826f89a2-04ef-499c-82e1-f58a951f38c8"
+          ]
+        }
+      ],
+      "evidence_ids": 30,
+      "outcome": "root_cause_identified",
+      "seconds": 6.265,
+      "trial": 0,
+      "masked": "the gateway rejects every request, so payments is never called and its fault emits nothing",
+      "predicted": [
+        [
+          "config_error",
+          "gateway"
+        ]
+      ],
+      "exact": false
+    },
+    {
+      "scenario": "multi: redis@orders + config@payments",
+      "expected": [
+        [
+          "config_error",
+          "payments"
+        ],
+        [
+          "redis_outage",
+          "orders"
+        ]
+      ],
+      "hypotheses": [
+        {
+          "category": "redis_outage",
+          "service": "orders",
+          "confidence": 0.95,
+          "evidence_ids": [
+            "21e2163c-1a43-4b3c-9db6-6cf2bd62c5f6",
+            "b4303a67-030e-478a-9367-c1b35961c5fd",
+            "9a56d1a7-1379-4ba5-ad22-8b57b646f882",
+            "feb78cb2-8985-4c56-b2e2-b33de09e0d3b",
+            "8f15075f-819f-444c-b8f7-7f37138c273b",
+            "6e96a53b-18b9-42f2-8be7-bce4446efbc0",
+            "65692c23-41e7-47bc-b9f3-9ffac1519cc0"
+          ]
+        },
+        {
+          "category": "config_error",
+          "service": "payments",
+          "confidence": 0.95,
+          "evidence_ids": [
+            "2bcc4839-f665-487d-a44e-278a0e2a791d",
+            "84701f21-cd26-4f41-904c-fa0202d40c2b",
+            "9a56d1a7-1379-4ba5-ad22-8b57b646f882",
+            "feb78cb2-8985-4c56-b2e2-b33de09e0d3b",
+            "05ed0759-1179-4849-9fe3-f254d5748abe",
+            "c8aef061-b01c-4829-91a3-1c9568d3fca7"
+          ]
+        }
+      ],
+      "evidence_ids": 39,
+      "outcome": "root_cause_identified",
+      "seconds": 6.498,
+      "trial": 0,
+      "masked": "",
+      "predicted": [
+        [
+          "config_error",
+          "payments"
+        ],
+        [
+          "redis_outage",
+          "orders"
+        ]
+      ],
+      "exact": true
+    },
+    {
+      "scenario": "db_failure@payments, reported at orders",
+      "expected": [
+        [
+          "db_failure",
+          "payments"
+        ]
+      ],
+      "hypotheses": [
+        {
+          "category": "db_failure",
+          "service": "payments",
+          "confidence": 0.95,
+          "evidence_ids": [
+            "f0a0b15c-e981-43ef-bc6f-3d802f3068fc",
+            "ff9344bc-f80b-4b71-b51f-7839ec9b8983",
+            "2deb8879-9c49-4232-9356-d8afa3a869b9",
+            "0ace9a4b-5b87-460c-85bd-70de0f18a384",
+            "1971e5fe-acf5-458f-90cd-4b6bfb338437",
+            "f90de721-f1ff-4be5-ac00-d9195d78e5f1",
+            "168030be-5c61-4b0d-a252-d0de8accdcfc",
+            "e899ce6f-2c5b-446a-b29a-6f25fb85871a",
+            "102673df-e0a4-4e43-a9dd-e4b9fe99c6ab",
+            "0abd3fd2-3704-4a30-8261-1f3c7bb12270"
+          ]
+        }
+      ],
+      "evidence_ids": 41,
+      "outcome": "root_cause_identified",
+      "seconds": 6.395,
+      "trial": 0,
+      "masked": "",
+      "predicted": [
+        [
+          "db_failure",
+          "payments"
+        ]
+      ],
+      "exact": true
+    },
+    {
+      "scenario": "healthy (no fault)",
+      "expected": [],
+      "hypotheses": [],
+      "evidence_ids": 31,
+      "outcome": "insufficient_evidence",
+      "seconds": 6.236,
+      "trial": 0,
+      "masked": "",
+      "predicted": [],
+      "exact": true
+    },
+    {
+      "scenario": "fault injected but no traffic (no signal)",
+      "expected": [],
+      "hypotheses": [],
+      "evidence_ids": 31,
+      "outcome": "insufficient_evidence",
+      "seconds": 6.238,
+      "trial": 0,
+      "masked": "",
+      "predicted": [],
+      "exact": true
+    }
+  ]
+}
