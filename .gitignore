@@ -8,3 +8,7 @@ dist/
 !.env.example
 *.pyc
 .ruff_cache/
+*.pem
+*.key
+*.p12
+id_rsa*
