@@ -1,0 +1,147 @@
+{
+  "mode": "inprocess",
+  "llm": "nvidia",
+  "trials": 1,
+  "settle_seconds": null,
+  "created_at": "2026-12-04T09:15:25+00:00",
+  "aggregate": {
+    "runs": 2,
+    "exact_match_accuracy": 0.0,
+    "exact_match_accuracy_excluding_masked": 0.0,
+    "masked_scenario_runs": 0,
+    "masked_blind_spot_disclosure_rate": null,
+    "precision": 0.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "true_positives": 0,
+    "false_positives": 2,
+    "false_negatives": 2,
+    "top1_hit_rate_on_fault_scenarios": 0.0,
+    "false_alarm_rate_on_no_fault_scenarios": null,
+    "citation_validity": 1.0,
+    "mean_confidence_correct": null,
+    "mean_confidence_incorrect": 0.6833,
+    "evidence_items": 16,
+    "foreign_evidence_items": 0,
+    "evidence_isolation_rate": 1.0,
+    "failed_runs": 1,
+    "run_failure_rate": 0.5,
+    "failures_by_kind": {
+      "timeout": 1
+    },
+    "exact_match_accuracy_on_completed_runs": 0.0,
+    "mean_investigation_seconds": 21.132
+  },
+  "llm_calls": {
+    "calls": 3,
+    "attempts": 3,
+    "valid": 2,
+    "invalid_output": 0,
+    "retries": 0,
+    "timeouts": 1,
+    "rate_limits": 0,
+    "server_errors": 0,
+    "failures": 1,
+    "input_tokens": 5921,
+    "output_tokens": 1522,
+    "output_validity_rate": 1.0,
+    "retry_rate": 0.0,
+    "call_failure_rate": 0.3333
+  },
+  "results": [
+    {
+      "scenario": "db_failure@payments",
+      "expected": [
+        [
+          "db_failure",
+          "payments"
+        ]
+      ],
+      "hypotheses": [
+        {
+          "category": "database_connectivity",
+          "service": "payments",
+          "confidence": 0.95,
+          "evidence_ids": [
+            "fc49fea9-08f2-4434-aeb3-a2730746f750",
+            "575c1b98-79e9-4a2e-9126-485ca0fb6d5f",
+            "7603254a-af72-42db-934b-453868b472fe",
+            "d97ef508-77f6-4911-9b31-0693d06a2abb",
+            "720be182-9cd8-49ae-ba53-5d0ecba68e8b",
+            "6194a885-b2b0-4609-b8a0-2f456c9229f4",
+            "9d90b305-8393-4271-a02a-3508dc8200d4",
+            "80b83ef7-75e0-4ca8-b49d-65bdc2a5b99d",
+            "bd261da2-0420-4000-8665-677fc47b1e29",
+            "7f6aea2e-9a75-484e-bd50-eaa5574f0964",
+            "1898c440-c291-49c9-9dfe-646c0e575dfe",
+            "4ea0793a-18eb-437c-9fa3-638c97d47664"
+          ]
+        },
+        {
+          "category": "dependency_failure",
+          "service": "orders",
+          "confidence": 0.85,
+          "evidence_ids": [
+            "720be182-9cd8-49ae-ba53-5d0ecba68e8b",
+            "6194a885-b2b0-4609-b8a0-2f456c9229f4",
+            "1898c440-c291-49c9-9dfe-646c0e575dfe",
+            "9d90b305-8393-4271-a02a-3508dc8200d4",
+            "80b83ef7-75e0-4ca8-b49d-65bdc2a5b99d",
+            "bd261da2-0420-4000-8665-677fc47b1e29",
+            "7f6aea2e-9a75-484e-bd50-eaa5574f0964",
+            "4ea0793a-18eb-437c-9fa3-638c97d47664"
+          ]
+        },
+        {
+          "category": "fault_injection",
+          "service": "payments",
+          "confidence": 0.25,
+          "evidence_ids": [
+            "e87b92c2-a73f-4df7-93b9-7826e2346d93"
+          ]
+        }
+      ],
+      "evidence_ids": 16,
+      "outcome": "root_cause_identified",
+      "seconds": 12.166,
+      "trial": 0,
+      "masked": "",
+      "gaps": [],
+      "evidence_items": 16,
+      "foreign_evidence": 0,
+      "failure": "",
+      "predicted": [
+        [
+          "database_connectivity",
+          "payments"
+        ],
+        [
+          "dependency_failure",
+          "orders"
+        ]
+      ],
+      "exact": false
+    },
+    {
+      "scenario": "db_failure@payments, reported at orders",
+      "expected": [
+        [
+          "db_failure",
+          "payments"
+        ]
+      ],
+      "hypotheses": [],
+      "evidence_ids": 0,
+      "outcome": "failed",
+      "seconds": 30.098,
+      "trial": 0,
+      "masked": "",
+      "gaps": [],
+      "evidence_items": 0,
+      "foreign_evidence": 0,
+      "failure": "timeout",
+      "predicted": [],
+      "exact": false
+    }
+  ]
+}

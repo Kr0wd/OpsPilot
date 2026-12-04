@@ -354,6 +354,19 @@ Reading the confidence rows: the "incorrect" 0.4 comes from faults the agent rep
 below the 0.6 reporting threshold), so they are not false alarms. In the earlier 3-trial run no hypothesis was ever
 wrong. Confidence separating right from wrong answers is therefore still **untested** on a real model.
 
+### Real-model smoke run (NVIDIA NIM, 2026-12-04)
+Two scenarios (`db_failure@payments` and its "reported at orders" variant), 1 trial, in-process telemetry, model
+`nvidia/nemotron-3.5-super-vl-120b-a12b` via the OpenAI-compatible `--llm nvidia` provider, 4000 max output tokens, 1 attempt,
+30 s timeout. **This is a smoke test, not a benchmark (n=2): 0/2 exact.**
+- `db_failure@payments`: completed, 2 valid schema answers, citation validity 1.0, but the model named
+  `database_connectivity@payments` and `dependency_failure@orders`, categories outside the fault taxonomy, so it scores as a miss.
+- the variant: the model call timed out (30 s, no retry), so no answer.
+- Tokens as reported by the provider: 5921 in / 1522 out over 3 calls (2 valid, 1 timeout).
+- Stub vs live: the stub is deterministic and scored 14/15 exact on the full suite; the real model, on the only scenario it
+  answered, did not map to the taxonomy. A first attempt with a 1000-token cap was truncated because this model spends
+  tokens on reasoning; `chat_template_kwargs.enable_thinking=false` is now sent (not confirmed to be honoured by NIM).
+- No conclusion about model accuracy can be drawn from this run. Report: `evaluation/results/nvidia_1trial_2scenarios.json`.
+
 Raw reports: `evaluation/results/inprocess.json` (current; the earlier 14-scenario run is kept as
 `inprocess_14scenarios_before_scoping.json`), `evaluation/results/live_final_1trial.json` (current live run),
 `evaluation/results/live.json` (3 trials, settle time 35 s, earlier code),
