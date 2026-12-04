@@ -22,7 +22,7 @@ from app.models import (
     InvestigationStatus,
     Severity,
 )
-from app.recovery.catalog import ACTIONS, CATEGORY_ACTION, UnsafeAction, validate
+from app.recovery.catalog import CATEGORY_ACTION, UnsafeAction, validate
 from app.recovery.executor import ExecutionResult, Executor
 from app.recovery.verification import Verifier, capture_baseline, start
 

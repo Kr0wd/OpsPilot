@@ -7,7 +7,7 @@ test:
 > cd simulator && $(PY) -m pytest -q
 > cd frontend && npm test
 lint:
-> $(PY) -m ruff check backend simulator evaluation --select E9,F63,F7,F82
+> $(PY) -m ruff check backend simulator evaluation --select E9,F
 > cd frontend && npm run typecheck
 
 # Everything CI runs: lint, typecheck, tests, frontend build. `make install` first on a fresh clone.

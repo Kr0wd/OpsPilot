@@ -12,7 +12,6 @@ from app.db import get_session
 from app.models import (
     ActionProposal,
     ActionStatus,
-    ActionVerification,
     Severity,
     VerificationOutcome,
     VerificationStatus,

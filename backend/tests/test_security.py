@@ -18,7 +18,10 @@ from app.config import AuthUser, Role, Settings, get_settings
 from app.models import ActionProposal, ActionStatus, AuditLog, ImmutableRecord, RootCause
 from app.ratelimit import RateLimiter
 from tests.conftest import USERS, auth
-from tests.test_recovery import decide, executor, proposal, run, seed  # noqa: F401  (executor is a fixture)
+from tests import test_recovery
+from tests.test_recovery import decide, proposal, run, seed
+
+executor = test_recovery.executor  # reuse the fixture without shadowing an import
 
 PUBLIC = {"/health", "/health/ready", "/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc"}
 ALL_OPS = {"propose", "poll", "approve", "reject", "execute"}
