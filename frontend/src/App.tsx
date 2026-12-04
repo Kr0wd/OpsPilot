@@ -23,10 +23,11 @@ export function App() {
 
   // Any 401 (expired/revoked/wrong token) sends the user back to sign-in.
   useEffect(() => {
-    const onUnauthorized = () => {
+    const onUnauthorized = (e: Event) => {
       clearToken();
       setTokenState(null);
-      setSignInError("That token was not accepted. Sign in again.");
+      const expired = (e as CustomEvent<string>).detail === "token expired";
+      setSignInError(expired ? "Your token has expired. Sign in with a new one." : "That token was not accepted. Sign in again.");
     };
     window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
     return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized);

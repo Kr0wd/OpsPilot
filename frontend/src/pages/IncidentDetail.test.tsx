@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { auditEntry, detailRoutes, investigation, proposal } from "../test/fixtures";
+import { auditEntry, detailRoutes, investigation, proposal, verification } from "../test/fixtures";
 import { Raw, mockApi, networkDown } from "../test/mock";
 import { renderAs } from "../test/render";
 import type { Proposal, Role } from "../types";
@@ -103,6 +103,36 @@ describe("IncidentDetail: states", () => {
     expect(screen.getByText("No hypotheses")).toBeInTheDocument();
     expect(screen.getByText("No evidence collected")).toBeInTheDocument();
     expect(screen.getByText("No recovery actions proposed")).toBeInTheDocument();
+  });
+
+  it("lists the evidence gaps and each item's provenance", async () => {
+    const ev = [
+      { id: "ev-log", kind: "log" as const, source_query: "logs service=payments", summary: "payments ERROR x2: boom", created_at: "2026-01-01T10:02:00Z",
+        data: { service: "payments", level: "ERROR", message: "boom", count: 2, first: "2026-01-01T10:01:00Z",
+          provenance: { backend: "loki", scope: "incident", records: 2, services: ["payments"], trace_ids: ["abcdef1234567890"], last: "2026-01-01T10:01:30Z" } } },
+    ];
+    mockApi(
+      detailRoutes({
+        "GET /incidents/i1/investigations": [
+          investigation({ evidence: ev, gaps: ["excluded 3 log record(s): tagged for a different incident", "logs for orders: truncated at 1000 entries"] }),
+        ],
+      }),
+    );
+    open();
+    expect(await screen.findByText("Evidence gaps (2)")).toBeInTheDocument();
+    expect(screen.getByText("excluded 3 log record(s): tagged for a different incident")).toBeInTheDocument();
+    const prov = (await screen.findAllByTestId("provenance"))[0];
+    expect(prov).toHaveTextContent("loki");
+    expect(prov).toHaveTextContent("scope: incident");
+    expect(prov).toHaveTextContent("2 record(s)");
+    expect(prov).toHaveTextContent("traces: abcdef12");
+  });
+
+  it("shows no gaps section when there are none", async () => {
+    mockApi(detailRoutes());
+    open();
+    await screen.findByText("Root cause identified");
+    expect(screen.queryByText(/Evidence gaps/)).not.toBeInTheDocument();
   });
 
   it("shows a failed investigation's reason", async () => {
@@ -259,6 +289,23 @@ describe("IncidentDetail: recovery proposals", () => {
     expect(await within(card()).findByRole("alert")).toHaveTextContent("proposal is approved, not proposed");
   });
 
+  it("shows the server's reason when an execution is rate limited (429) and does not mark it executed", async () => {
+    const { routes } = proposalState(proposal({ status: "approved", decided_by: "alice" }));
+    mockApi(
+      detailRoutes({
+        ...routes,
+        "POST /proposals/p1/execute": new Raw(429, detail("rate limit exceeded: retry in 42s")),
+      }),
+    );
+    const user = userEvent.setup();
+    open();
+    await screen.findByRole("heading", { name: "Failover database" });
+    await user.click(within(card()).getByRole("button", { name: "Execute action…" }));
+    await user.click(screen.getByRole("button", { name: "Confirm execute" }));
+    expect(await within(card()).findByRole("alert")).toHaveTextContent("rate limit exceeded: retry in 42s");
+    expect(within(card()).queryByText("Executed", { selector: ".badge" })).not.toBeInTheDocument();
+  });
+
   it("offers to generate proposals when none exist, then lists them", async () => {
     let made = false;
     mockApi(
@@ -340,5 +387,106 @@ describe("IncidentDetail: roles", () => {
     mockApi(detailRoutes({ "GET /incidents/i1/investigations": [] }));
     open("operator");
     expect(await screen.findByRole("button", { name: "Run investigation" })).toBeEnabled();
+  });
+});
+
+describe("IncidentDetail: durable runs", () => {
+  it("shows a running investigation and refreshes until the worker finishes it", async () => {
+    let polls = 0;
+    mockApi(
+      detailRoutes({
+        "GET /incidents/i1/investigations": () =>
+          ++polls < 2
+            ? [investigation({ status: "running", outcome: null, summary: null, completed_at: null, evidence: [], root_causes: [] })]
+            : [investigation()],
+      }),
+    );
+    open();
+    expect(await screen.findByText("Investigation running…")).toBeInTheDocument();
+    expect(await screen.findByText("Root cause identified", {}, { timeout: 6000 })).toBeInTheDocument();
+    expect(screen.queryByText("Investigation running…")).toBeNull();
+  }, 15000);
+
+  it("explains a 409 when an investigation is already unfinished", async () => {
+    mockApi(
+      detailRoutes({
+        "GET /incidents/i1/investigations": () => [investigation()],
+        "POST /incidents/i1/investigations": new Raw(409, detail("incident already has an unfinished investigation (x)")),
+      }),
+    );
+    open();
+    await userEvent.click(await screen.findByRole("button", { name: "Re-run investigation" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("already has an unfinished investigation");
+  });
+});
+
+describe("IncidentDetail: post-action verification", () => {
+  const executed = (v: ReturnType<typeof verification>) =>
+    proposal({ status: "executed", decided_by: "alice", executed_at: "2026-01-01T10:06:00Z", result: "failover_database on payments: cleared 1 fault(s)", verification: v });
+
+  it("shows progress against the baseline and lets an operator check now", async () => {
+    const state = { current: executed(verification()) };
+    const calls = mockApi(
+      detailRoutes({
+        "GET /investigations/inv1/proposals": () => [state.current],
+        "POST /proposals/p1/verification/poll": () =>
+          (state.current = executed(
+            verification({
+              status: "completed",
+              outcome: "recovered",
+              reason: "2 consecutive healthy checks after the action: payments healthy (5 requests, 0 failed)",
+              attempts: [{ n: 1, at: "2026-01-01T10:06:11Z", verdict: "healthy", streak: 1, services: { payments: { verdict: "healthy", requests: 5, errors: 0, error_rate: 0 } } }],
+            }),
+          )),
+      }),
+    );
+    open();
+    const panel = await screen.findByTestId("verification");
+    expect(within(panel).getByText("Verifying…")).toBeInTheDocument();
+    expect(within(panel).getByText(/100% of 4 failed/)).toBeInTheDocument(); // the pre-action baseline
+    expect(within(panel).getByText(/needs 2 consecutive healthy checks/)).toBeInTheDocument();
+    await userEvent.click(within(panel).getByRole("button", { name: "Check now" }));
+    expect(await screen.findByText("Recovered")).toBeInTheDocument();
+    expect(calls.some((c) => c.method === "POST" && c.path === "/proposals/p1/verification/poll")).toBe(true);
+    expect(screen.getByTestId("verification-reason")).toHaveTextContent("2 consecutive healthy checks");
+    expect(screen.queryByRole("button", { name: "Check now" })).not.toBeInTheDocument();
+  });
+
+  it("shows an unresolved outcome with its reason, evidence and the proposed next step", async () => {
+    mockApi(
+      detailRoutes({
+        "GET /investigations/inv1/proposals": [
+          executed(
+            verification({
+              status: "completed",
+              outcome: "unresolved",
+              reason: "the failure persists after the action: payments failing (5 requests, 5 failed)",
+              attempts: [{ n: 1, at: "2026-01-01T10:06:11Z", verdict: "failing", streak: 0, services: { payments: { verdict: "failing", requests: 5, errors: 5, error_rate: 1 } } }],
+              next_step: { kind: "proposal", text: "restart_service on payments is proposed and awaits approval.", proposal_id: "p2" },
+            }),
+          ),
+        ],
+      }),
+    );
+    open();
+    const panel = await screen.findByTestId("verification");
+    expect(within(panel).getByText("Unresolved")).toBeInTheDocument();
+    expect(within(panel).getByText("Failing")).toBeInTheDocument();
+    expect(screen.getByTestId("verification-reason")).toHaveTextContent("the failure persists");
+    expect(screen.getByTestId("verification-next-step")).toHaveTextContent("awaits approval");
+  });
+
+  it("says plainly when there was no baseline and when the outcome is inconclusive", async () => {
+    mockApi(
+      detailRoutes({
+        "GET /investigations/inv1/proposals": [
+          executed(verification({ status: "completed", outcome: "inconclusive", reason: "no sufficient post-action telemetry arrived before the deadline", baseline: { available: false, reason: "no baseline: tempo unreachable", services: {} } })),
+        ],
+      }),
+    );
+    open();
+    const panel = await screen.findByTestId("verification");
+    expect(within(panel).getByText("Inconclusive")).toBeInTheDocument();
+    expect(within(panel).getByText(/No pre-action baseline/)).toBeInTheDocument();
   });
 });

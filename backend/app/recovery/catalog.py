@@ -35,6 +35,11 @@ CATEGORY_ACTION = {
     "dependency_timeout": "restart_service",
 }
 
+# When an action's verification finds the problem persists, the next action PROPOSED for the same target (it still
+# needs human approval). `restart_service` is the last resort in the catalog: after it, a human takes over.
+NEXT_ACTION = {"rollback_config": "restart_service", "failover_database": "restart_service",
+               "failover_cache": "restart_service"}
+
 _TARGET = re.compile(r"[a-z][a-z0-9_-]{0,63}")
 
 

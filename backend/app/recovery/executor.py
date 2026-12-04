@@ -24,8 +24,11 @@ class SimulatorExecutor:
         self._clients = clients  # service name -> client; also the sandbox allowlist
 
     @classmethod
-    def from_urls(cls, urls: dict[str, str], timeout_s: float = 5.0) -> "SimulatorExecutor":
-        return cls({n: httpx.Client(base_url=u, timeout=timeout_s) for n, u in urls.items()})
+    def from_urls(cls, urls: dict[str, str], timeout_s: float = 5.0, control_token: str | None = None) -> "SimulatorExecutor":
+        """`control_token` authenticates to the simulators' control endpoints; without one they answer 503/401 and
+        every action fails closed."""
+        headers = {"Authorization": f"Bearer {control_token}"} if control_token else {}
+        return cls({n: httpx.Client(base_url=u, timeout=timeout_s, headers=headers) for n, u in urls.items()})
 
     def execute(self, action_type: str, target: str) -> ExecutionResult:
         try:

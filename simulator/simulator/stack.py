@@ -12,6 +12,12 @@ from simulator.services import create_gateway, create_orders, create_payments
 from simulator.telemetry import Telemetry, to_source
 
 
+# The in-process stack is a test/evaluation harness: it uses a fixed token and its clients carry it, so the control
+# endpoints are exercised through the same authentication as in a deployment.
+CONTROL_TOKEN = "in-process-control-token-0123456789"
+AUTH = {"Authorization": f"Bearer {CONTROL_TOKEN}"}
+
+
 def window() -> TimeRange:
     now = datetime.now(UTC)
     return TimeRange(start=now - timedelta(hours=1), end=now + timedelta(hours=1))
@@ -21,9 +27,10 @@ class Stack:
     def __init__(self, incident_id: str = "inc-42", timeout_s: float = 0.01) -> None:
         self.incident_id = incident_id
         self.tel = {n: Telemetry(n) for n in ("gateway", "orders", "payments")}
-        self.payments = TestClient(create_payments(self.tel["payments"], timeout_s=timeout_s))
-        self.orders = TestClient(create_orders(self.tel["orders"], self.payments, timeout_s=timeout_s))
-        self.gateway = TestClient(create_gateway(self.tel["gateway"], self.orders, timeout_s=timeout_s))
+        t = CONTROL_TOKEN
+        self.payments = TestClient(create_payments(self.tel["payments"], timeout_s=timeout_s, control_token=t), headers=AUTH)
+        self.orders = TestClient(create_orders(self.tel["orders"], self.payments, timeout_s=timeout_s, control_token=t), headers=AUTH)
+        self.gateway = TestClient(create_gateway(self.tel["gateway"], self.orders, timeout_s=timeout_s, control_token=t), headers=AUTH)
         self.by_name = {"gateway": self.gateway, "orders": self.orders, "payments": self.payments}
 
     def inject(self, service: str, kind: str, **extra):

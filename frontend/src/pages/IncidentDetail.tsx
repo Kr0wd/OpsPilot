@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "../api";
 import { AuditTimeline } from "../components/AuditTimeline";
 import { EvidencePanel, type Focus } from "../components/EvidencePanel";
@@ -17,6 +17,20 @@ export function IncidentDetail({ id }: { id: string }) {
   const [running, setRunning] = useState(false);
   const [runError, setRunError] = useState<string | null>(null);
   const [focus, setFocus] = useState<Focus | null>(null);
+
+  const unfinished = investigations.data?.some((i) => i.status === "pending" || i.status === "running") ?? false;
+  const reloadInvestigations = investigations.reload;
+  useEffect(() => {
+    // A queued or running investigation finishes on the worker: keep refreshing until it does.
+    if (!unfinished) return;
+    const t = setInterval(() => {
+      reloadInvestigations();
+      incident.reload();
+      audit.reload();
+    }, 2000);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unfinished, reloadInvestigations]);
 
   const inv: Investigation | undefined = investigations.data?.[selected];
   const proposals = useAsync(() => (inv ? api.listProposals(inv.id) : Promise.resolve([] as Proposal[])), [inv?.id]);
@@ -183,9 +197,11 @@ function InvestigationSummary({
   selected: number;
   onSelect: (n: number) => void;
 }) {
+  const unfinished = inv.status === "pending" || inv.status === "running";
   const tone = inv.status === "failed" ? "bad" : inv.outcome === "root_cause_identified" ? "good" : "warn";
-  const label =
-    inv.status === "failed" ? "Investigation failed" : inv.outcome === "root_cause_identified" ? "Root cause identified" : "Insufficient evidence";
+  const label = unfinished
+    ? inv.status === "pending" ? "Investigation queued…" : "Investigation running…"
+    : inv.status === "failed" ? "Investigation failed" : inv.outcome === "root_cause_identified" ? "Root cause identified" : "Insufficient evidence";
   return (
     <div>
       <div className="summary-head">
@@ -204,6 +220,16 @@ function InvestigationSummary({
         )}
       </div>
       {inv.summary && <p className={inv.status === "failed" ? "inline-error" : ""}>{inv.summary}</p>}
+      {!!inv.gaps?.length && (
+        <details className="gaps" open>
+          <summary>Evidence gaps ({inv.gaps.length})</summary>
+          <ul>
+            {inv.gaps.map((g) => (
+              <li key={g}>{g}</li>
+            ))}
+          </ul>
+        </details>
+      )}
     </div>
   );
 }

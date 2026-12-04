@@ -1,4 +1,4 @@
-import type { AuditEntry, Evidence, Incident, Investigation, Proposal } from "../types";
+import type { AuditEntry, Evidence, Incident, Investigation, Proposal, Verification } from "../types";
 
 export const incident = (over: Partial<Incident> = {}): Incident => ({
   id: "i1",
@@ -84,6 +84,25 @@ export const proposal = (over: Partial<Proposal> = {}): Proposal => ({
   decided_at: null,
   executed_at: null,
   result: null,
+  ...over,
+});
+
+export const verification = (over: Partial<Verification> = {}): Verification => ({
+  id: "v1",
+  status: "running",
+  outcome: null,
+  reason: null,
+  config: { required_healthy_polls: 2 },
+  baseline: { available: true, services: { payments: { requests: 4, errors: 4, error_rate: 1 } } },
+  scope_services: ["payments"],
+  attempts: [],
+  next_step: null,
+  healthy_streak: 0,
+  regressed: false,
+  started_at: "2026-01-01T10:06:00Z",
+  deadline_at: "2026-01-01T10:08:00Z",
+  next_poll_at: "2026-01-01T10:06:10Z",
+  completed_at: null,
   ...over,
 });
 

@@ -6,7 +6,7 @@ import pytest
 
 from evaluation.run_eval import main
 from evaluation.scenarios import SCENARIOS
-from evaluation.scoring import ScenarioResult, score
+from evaluation.scoring import ScenarioResult, score, score_llm
 
 
 def hyp(category, service, confidence=0.9, ids=("e1",)):
@@ -182,3 +182,60 @@ def test_disclosure_rate_counts_only_masked_runs_that_say_so():
     silent = result("m2", {("a", "x"), ("b", "y")}, [hyp("a", "x")], masked="why")
     assert score([said, silent])["masked_blind_spot_disclosure_rate"] == 0.5
     assert score([result("plain", {("a", "x")}, [hyp("a", "x")])])["masked_blind_spot_disclosure_rate"] is None
+
+
+# -- LLM output validity and failure handling (recorded counters only; no model is called) -----------------------
+def test_failed_runs_are_counted_and_kept_as_misses():
+    ok = result("a", {("db_failure", "payments")}, [hyp("db_failure", "payments")])
+    bad = result("b", {("db_failure", "payments")}, [])
+    bad.failure = "timeout"
+    a = score([ok, bad])
+    assert (a["failed_runs"], a["run_failure_rate"], a["failures_by_kind"]) == (1, 0.5, {"timeout": 1})
+    assert a["exact_match_accuracy"] == 0.5 and a["exact_match_accuracy_on_completed_runs"] == 1.0
+
+
+def test_no_failures_reports_zero_failed_and_null_when_nothing_ran():
+    assert score([result("a", set(), [])])["failed_runs"] == 0
+    assert score([])["run_failure_rate"] is None
+
+
+def test_llm_metrics_come_only_from_recorded_counters():
+    assert score_llm(None) is None and score_llm({"calls": 0}) is None  # the stub records nothing: nothing is reported
+    stats = {"calls": 4, "attempts": 6, "valid": 3, "invalid_output": 1, "retries": 2, "timeouts": 1, "rate_limits": 0,
+             "server_errors": 0, "failures": 1, "input_tokens": 100, "output_tokens": 40}
+    m = score_llm(stats)
+    assert (m["output_validity_rate"], m["retry_rate"], m["call_failure_rate"]) == (0.75, 0.3333, 0.25)
+
+
+def test_a_failing_model_is_recorded_not_a_crash():
+    from app.agent.contract import LLMError
+    from evaluation.run_eval import guarded
+
+    def boom():
+        raise LLMError("x", "rate_limited")
+
+    r = guarded(boom, SCENARIOS[0], 2)
+    assert (r.failure, r.outcome, r.trial, r.hypotheses) == ("rate_limited", "failed", 2, [])
+
+
+def test_stub_report_has_no_llm_calls_section(report):
+    assert report["llm_calls"] is None and report["aggregate"]["failed_runs"] == 0
+
+
+# -- evidence isolation ---------------------------------------------------------------------------------------------
+def test_isolation_metric_counts_foreign_tagged_evidence_and_is_null_without_evidence():
+    clean = result("a", set(), [])
+    clean.evidence_items, clean.foreign_evidence = 4, 0
+    leaky = result("b", set(), [])
+    leaky.evidence_items, leaky.foreign_evidence = 4, 1
+    a = score([clean, leaky])
+    assert (a["evidence_items"], a["foreign_evidence_items"], a["evidence_isolation_rate"]) == (8, 1, 0.875)
+    assert score([result("c", set(), [])])["evidence_isolation_rate"] is None
+
+
+def test_isolation_scenarios_are_in_the_suite_and_the_stub_leaks_nothing(report):
+    names = [s.name for s in SCENARIOS if s.name.startswith("isolation:")]
+    assert len(names) == 2 and all(any(f.incident for f in s.faults) for s in SCENARIOS if s.name in names)
+    assert report["aggregate"]["foreign_evidence_items"] == 0
+    assert report["aggregate"]["evidence_isolation_rate"] == 1.0
+    assert {r["scenario"] for r in report["results"]} >= set(names)

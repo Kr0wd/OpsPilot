@@ -99,6 +99,17 @@ describe("Sign-in", () => {
     expect(screen.getByRole("form", { name: "Sign in" })).toBeInTheDocument();
   });
 
+  it("says the token has expired when the server reports expiry", async () => {
+    signedIn();
+    mockApi({
+      "GET /health": { status: "ok" },
+      "GET /auth/me": new Raw(401, JSON.stringify({ detail: "token expired" })),
+    });
+    render(<App />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Your token has expired");
+    expect(getToken()).toBeNull();
+  });
+
   it("returns to sign-in when a later request is refused with 401 (token revoked)", async () => {
     signedIn();
     mockApi({

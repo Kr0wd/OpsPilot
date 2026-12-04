@@ -55,8 +55,10 @@ async function request<T>(path: string, init?: { method?: string; body?: unknown
   if (res.status === 502 || res.status === 504 || (res.status === 500 && text === "")) {
     throw new BackendUnavailableError();
   }
-  if (res.status === 401) window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
-  throw new ApiError(res.status, detailOf(text, res.status));
+  const message = detailOf(text, res.status);
+  // The detail travels with the event so the sign-in screen can say "expired" rather than just "not accepted".
+  if (res.status === 401) window.dispatchEvent(new CustomEvent(UNAUTHORIZED_EVENT, { detail: message }));
+  throw new ApiError(res.status, message);
 }
 
 export const isUnavailable = (e: unknown): e is BackendUnavailableError => e instanceof BackendUnavailableError;
@@ -78,4 +80,6 @@ export const api = {
   decide: (id: string, verb: "approve" | "reject", comment: string) =>
     request<Proposal>(`/proposals/${id}/${verb}`, { method: "POST", body: { comment } }),
   execute: (id: string) => request<Proposal>(`/proposals/${id}/execute`, { method: "POST" }),
+  // Runs the next verification attempt if one is due (the server owns the schedule).
+  pollVerification: (id: string) => request<Proposal>(`/proposals/${id}/verification/poll`, { method: "POST" }),
 };

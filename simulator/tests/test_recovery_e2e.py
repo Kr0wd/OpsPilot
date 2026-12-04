@@ -21,7 +21,7 @@ os.environ["OPSPILOT_AUTH_USERS"] = json.dumps([{"name": "oncall", "role": "appr
 get_settings.cache_clear()
 from app.agent.llm import StubLLM
 from app.agent.service import run_investigation
-from app.api.recovery import get_executor
+from app.api.recovery import get_executor, get_verification_source
 from app.db import Base, get_session
 from app.main import create_app
 from app.models import AuditLog, Incident, Severity
@@ -60,6 +60,7 @@ class Env:
         api = create_app()
         api.dependency_overrides[get_session] = session
         api.dependency_overrides[get_executor] = lambda: SimulatorExecutor(self.stack.by_name)
+        api.dependency_overrides[get_verification_source] = lambda: self.stack.source()  # in-process, no network
         self.api = TestClient(api, headers={"Authorization": f"Bearer {TOKEN}"})
 
     def proposals(self) -> list[dict]:
@@ -131,6 +132,7 @@ def test_audit_trail_covers_the_whole_lifecycle():
         ("proposal.approved", "oncall"),
         ("action.executing", "oncall"),
         ("action.executed", "oncall"),
+        ("verification.started", "system"),  # Phase E: the executor's success is not the end; verification follows
     ]
 
 

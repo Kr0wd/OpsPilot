@@ -2,9 +2,9 @@ import uuid
 from datetime import UTC, datetime
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 
-from app.api.recovery import get_executor
+from app.api.recovery import get_executor, get_verification_source
 from app.models import (
     ActionProposal,
     ActionStatus,
@@ -19,6 +19,7 @@ from app.models import (
     Severity,
 )
 from app.recovery.executor import ExecutionResult
+from app.telemetry.fixture import FixtureTelemetrySource
 from tests.conftest import auth
 from app.recovery.service import _claim
 
@@ -39,6 +40,7 @@ class FakeExecutor:
 def executor(client) -> FakeExecutor:
     fake = FakeExecutor()
     client.app.dependency_overrides[get_executor] = lambda: fake
+    client.app.dependency_overrides[get_verification_source] = FixtureTelemetrySource  # no telemetry: offline
     return fake
 
 
@@ -222,6 +224,7 @@ def test_approved_action_executes_exactly_once(client, db, executor):
         "proposal.approved",
         "action.executing",
         "action.executed",
+        "verification.started",
         "action.blocked",
     ]
 
@@ -247,8 +250,7 @@ def test_executor_failure_is_recorded_not_raised(client, db, executor, result):
 def test_tampered_approved_action_is_refused_at_execution(client, db, executor, field, value):
     p = proposal(client, db)
     decide(client, p["id"], "approve")
-    row = db.get(ActionProposal, uuid.UUID(p["id"]))
-    setattr(row, field, value)
+    db.execute(update(ActionProposal).where(ActionProposal.id == uuid.UUID(p["id"])).values(**{field: value}))  # below the ORM
     db.commit()
 
     assert run(client, p["id"]).status_code == 422
@@ -260,8 +262,8 @@ def test_tampered_approved_action_is_refused_at_execution(client, db, executor, 
 
 def test_tampered_proposal_cannot_be_approved(client, db, executor):
     p = proposal(client, db)
-    row = db.get(ActionProposal, uuid.UUID(p["id"]))
-    row.action_type = "drop_database"
+    # tampering below the application (the ORM now refuses this edit; see test_security.py)
+    db.execute(update(ActionProposal).where(ActionProposal.id == uuid.UUID(p["id"])).values(action_type="drop_database"))
     db.commit()
     assert decide(client, p["id"], "approve").status_code == 422
     assert client.get(f"/proposals/{p['id']}").json()["status"] == "proposed"

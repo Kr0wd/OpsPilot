@@ -30,16 +30,18 @@ def _charge(rt: Runtime, p: dict) -> dict:
     return {"status": "charged"}
 
 
-def create_payments(telemetry: Telemetry, timeout_s: float = 1.0) -> FastAPI:
+def create_payments(telemetry: Telemetry, timeout_s: float = 1.0, control_token: str | None = None) -> FastAPI:
     rt = Runtime("payments", telemetry, {K.db_failure, K.config_error}, timeout_s=timeout_s)
-    return build_app(rt, {"/payments": _charge})
+    return build_app(rt, {"/payments": _charge}, control_token)
 
 
-def create_orders(telemetry: Telemetry, payments: httpx.Client, timeout_s: float = 1.0) -> FastAPI:
+def create_orders(telemetry: Telemetry, payments: httpx.Client, timeout_s: float = 1.0,
+                  control_token: str | None = None) -> FastAPI:
     rt = Runtime("orders", telemetry, set(K), {"payments": payments}, timeout_s)
-    return build_app(rt, {"/orders": _create_order})
+    return build_app(rt, {"/orders": _create_order}, control_token)
 
 
-def create_gateway(telemetry: Telemetry, orders: httpx.Client, timeout_s: float = 1.0) -> FastAPI:
+def create_gateway(telemetry: Telemetry, orders: httpx.Client, timeout_s: float = 1.0,
+                   control_token: str | None = None) -> FastAPI:
     rt = Runtime("gateway", telemetry, {K.timeout, K.config_error}, {"orders": orders}, timeout_s)
-    return build_app(rt, {"/checkout": _checkout})
+    return build_app(rt, {"/checkout": _checkout}, control_token)

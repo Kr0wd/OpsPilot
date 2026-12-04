@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api } from "../api";
 import { useUser } from "../hooks";
+import { VerificationPanel } from "./VerificationPanel";
 import type { Proposal } from "../types";
 import { Empty, SeverityBadge, StatusBadge, errorMessage, formatTime, humanize } from "../ui";
 
@@ -128,6 +129,7 @@ function ProposalCard({ p, onChanged, onShowEvidence }: { p: Proposal } & Omit<P
             {p.status === "executed" ? "Execution result" : "Execution failed"} · {formatTime(p.executed_at)}
           </p>
           <p>{p.result}</p>
+          {p.verification && <VerificationPanel proposalId={p.id} v={p.verification} onChanged={onChanged} />}
         </div>
       )}
       {error && (

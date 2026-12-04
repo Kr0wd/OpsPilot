@@ -37,6 +37,16 @@ class ActionRequest(BaseModel):
     target: str = Field(min_length=1, max_length=100)
 
 
+class RecoveryMode(BaseModel):
+    """How this simulated service responds to recovery actions (a test control, like fault injection).
+    The action is always accepted and reported as applied; `effective=False` makes it do nothing, and
+    `delay_requests=N` makes its effect land on the Nth further request (the first N-1 still fail), so an executor's success
+    response is never proof that the service recovered."""
+
+    effective: bool = True
+    delay_requests: int = Field(default=0, ge=0, le=1000)
+
+
 class ServiceError(Exception):
     status_code = 500
 
@@ -65,6 +75,8 @@ class FaultRegistry:
     def __init__(self, supported: set[FaultKind]) -> None:
         self.supported = supported
         self._active: dict[FaultKind, FaultSpec] = {}
+        self._pending: dict[FaultKind, int] = {}  # fault kind -> requests left until a delayed recovery lands
+        self.mode = RecoveryMode()
         self._lock = threading.Lock()
 
     def inject(self, spec: FaultSpec) -> None:
@@ -88,13 +100,29 @@ class FaultRegistry:
                 k for k, s in self._active.items()
                 if k is kind and (local or s.target == target)
             ]
+            if not self.mode.effective:
+                return len(doomed)  # accepted and reported, but nothing changes
             for k in doomed:
-                del self._active[k]
+                if self.mode.delay_requests:
+                    self._pending[k] = self.mode.delay_requests
+                else:
+                    del self._active[k]
         return len(doomed)
+
+    def tick(self) -> None:
+        """Called once per request served: lands delayed recoveries."""
+        with self._lock:
+            for k in list(self._pending):
+                self._pending[k] -= 1
+                if self._pending[k] <= 0:
+                    del self._pending[k]
+                    self._active.pop(k, None)
 
     def clear(self) -> None:
         with self._lock:
             self._active.clear()
+            self._pending.clear()
+            self.mode = RecoveryMode()
 
     def get(self, kind: FaultKind) -> FaultSpec | None:
         return self._active.get(kind)

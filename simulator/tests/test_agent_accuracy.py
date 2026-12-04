@@ -23,7 +23,8 @@ def run(name: str):
     incident = str(uuid.uuid4())
     stack = Stack(incident_id=incident)
     for f in scn.faults:
-        assert stack.inject(f.service, f.kind, **({"target": f.target} if f.target else {})).status_code == 201
+        extra = {**({"target": f.target} if f.target else {}), **({"incident_id": f.incident} if f.incident else {})}
+        assert stack.inject(f.service, f.kind, **extra).status_code == 201
     for _ in range(scn.traffic):
         stack.checkout()
     for service in scn.then_clear:  # a rollback, then fresh traffic, as in the evaluation harness
@@ -33,7 +34,7 @@ def run(name: str):
             stack.checkout()
     now = datetime.now(UTC)
     window = TimeRange(start=now - timedelta(hours=1), end=now + timedelta(hours=1))
-    info = IncidentInfo(id=uuid.uuid4(), title="checkout failing", service=scn.reported_at)
+    info = IncidentInfo(id=uuid.uuid4(), title="checkout failing", service=scn.reported_at, telemetry_ref=incident)
     return incident, investigate(info, stack.source(), StubLLM(), window)
 
 
@@ -54,7 +55,15 @@ def test_agent_identifies_injected_fault(name):
         assert any(incident in d.get("incident_ids", []) for d in cited)
     else:
         assert result.outcome is InvestigationOutcome.insufficient_evidence
-        assert result.hypotheses == [] and result.evidence == []
+        assert result.hypotheses == []
+        if any(f.incident for f in SCENARIOS[name].faults):
+            # Another incident's fault is live on shared services. Its logs and traces (tagged, or tied to a tagged
+            # trace) must not enter; only untagged aggregate counters can, because nothing links them to an incident.
+            assert {e.kind.value for e in result.evidence} <= {"metric"}
+            assert all(e.data["provenance"]["scope"] == "untagged" for e in result.evidence)
+            assert any("tagged for a different incident" in g for g in result.gaps)
+        else:
+            assert result.evidence == []
 
 
 def test_overall_accuracy_is_reported():
