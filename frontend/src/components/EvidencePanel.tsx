@@ -15,6 +15,23 @@ export interface Focus {
 
 const text = (v: unknown) => (typeof v === "string" || typeof v === "number" ? String(v) : "");
 
+// Where an item came from: backend, scope (does it carry this incident's tag?), supporting records, services, traces.
+function provenance(d: Record<string, unknown>): string {
+  const p = d.provenance as Record<string, unknown> | undefined;
+  if (!p) return "";
+  const list = (v: unknown) => (Array.isArray(v) ? v.map((x) => String(x).slice(0, 8)).join(", ") : "");
+  return [
+    text(p.backend),
+    `scope: ${text(p.scope) || "unknown"}`,
+    `${text(p.records)} record(s)`,
+    list(p.services) && `services: ${Array.isArray(p.services) ? p.services.join(", ") : ""}`,
+    list(p.trace_ids) && `traces: ${list(p.trace_ids)}`,
+    text(p.last) && `last: ${formatTime(text(p.last))}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 export function EvidencePanel({ evidence, focus }: { evidence: Evidence[]; focus: Focus | null }) {
   const [tab, setTab] = useState<EvidenceKind>(() => TABS.find((t) => evidence.some((e) => e.kind === t.kind))?.kind ?? "log");
 
@@ -77,6 +94,11 @@ function EvidenceRow({ e, highlighted }: { e: Evidence; highlighted: boolean }) 
           </>
         )}
       </div>
+      {provenance(d) && (
+        <div className="muted small provenance" data-testid="provenance">
+          {provenance(d)}
+        </div>
+      )}
       <details>
         <summary>
           <span className="muted small">Raw data · {e.source_query}</span>

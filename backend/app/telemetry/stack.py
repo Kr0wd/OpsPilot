@@ -24,6 +24,9 @@ class StackTelemetrySource(TelemetrySource):
             TempoTraces(s.tempo_url, client),
         )
 
+    def backend_for(self, kind: str) -> str:
+        return {"log": "loki", "trace": "tempo", "metric": "prometheus"}[kind]
+
     def query_metrics(self, query: str, time_range: TimeRange) -> list[MetricSeries]:
         return self._metrics.query_metrics(query, time_range)
 

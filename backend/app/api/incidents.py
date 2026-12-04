@@ -19,6 +19,7 @@ class IncidentCreate(BaseModel):
     description: str = ""
     service: str = Field(min_length=1, max_length=100)
     severity: Severity
+    telemetry_ref: str | None = Field(default=None, min_length=1, max_length=128)
 
 
 class IncidentOut(BaseModel):
@@ -30,6 +31,7 @@ class IncidentOut(BaseModel):
     service: str
     severity: Severity
     status: IncidentStatus
+    telemetry_ref: str | None = None
     created_at: datetime
 
 

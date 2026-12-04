@@ -9,6 +9,7 @@ class Fault(NamedTuple):
     service: str  # service the fault is injected into
     kind: str  # timeout | db_failure | redis_outage | config_error
     target: str | None = None  # timeout only: the downstream service that stops answering
+    incident: str | None = None  # the fault belongs to ANOTHER incident (its telemetry carries this tag, not ours)
 
 
 @dataclass(frozen=True)
@@ -66,6 +67,17 @@ SCENARIOS: tuple[Scenario, ...] = (
         [Fault("payments", "db_failure")],
         {("db_failure", "payments")},
         reported_at="orders",
+    ),
+    # Evidence selection and isolation: real telemetry from a different incident shares the services and the window.
+    _s(
+        "isolation: another incident's fault on orders is not ours",
+        [Fault("payments", "db_failure"), Fault("orders", "redis_outage", incident="other-incident")],
+        {("db_failure", "payments")},
+    ),
+    _s(
+        "isolation: only another incident's fault exists (no false alarm)",
+        [Fault("payments", "db_failure", incident="other-incident")],
+        set(),
     ),
     _s("healthy (no fault)", [], set()),
     _s("fault injected but no traffic (no signal)", [Fault("payments", "db_failure")], set(), traffic=0),
