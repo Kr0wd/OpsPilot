@@ -8,7 +8,8 @@
 #            backend queries those three and stores incidents/investigations in PostgreSQL.
 #
 # SAFETY: every published port is bound to 127.0.0.1. The API requires bearer tokens (see OPSPILOT_AUTH_USERS)
-# but is plain HTTP, and the simulator's /faults and /actions endpoints are unauthenticated by design.
+# but is plain HTTP. The simulators' control endpoints (/faults, /actions, /recovery-mode) need the bearer token
+# OPSPILOT_SIM_CONTROL_TOKEN (without one they are disabled); only the backend and you hold it.
 # Do not change these bindings to 0.0.0.0 or expose the stack to a network without TLS and a real gateway.
 
 x-simulator: &simulator
@@ -20,6 +21,7 @@ x-simulator: &simulator
     OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
     OTEL_METRIC_EXPORT_INTERVAL: "5000" # ms; the SDK default (60s) would delay metrics in the demo
     OPSPILOT_SIM_TIMEOUT_S: "1.0"
+    OPSPILOT_SIM_CONTROL_TOKEN: ${OPSPILOT_SIM_CONTROL_TOKEN:?copy .env.example to .env and set OPSPILOT_SIM_CONTROL_TOKEN}
 
 services:
   # ---- application -------------------------------------------------------------------------
@@ -51,8 +53,10 @@ services:
       OPSPILOT_LLM_MODEL: ${OPSPILOT_LLM_MODEL:-claude-sonnet-5-5}
       OPSPILOT_ANTHROPIC_API_KEY: ${OPSPILOT_ANTHROPIC_API_KEY:-}
       OPSPILOT_AUTH_USERS: ${OPSPILOT_AUTH_USERS:?copy .env.example to .env and set OPSPILOT_AUTH_USERS}
+      OPSPILOT_SIM_CONTROL_TOKEN: ${OPSPILOT_SIM_CONTROL_TOKEN:?copy .env.example to .env and set OPSPILOT_SIM_CONTROL_TOKEN}
       OPSPILOT_OTLP_ENDPOINT: http://otel-collector:4318 # OpsPilot's own telemetry
       OTEL_METRIC_EXPORT_INTERVAL: "5000"
+      OPSPILOT_INVESTIGATION_EXECUTION: worker # the API only enqueues; the `worker` service runs investigations
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
@@ -66,6 +70,28 @@ services:
       timeout: 5s
       retries: 6
       start_period: 20s
+
+  # Runs queued investigations and recovers runs whose worker died. Same image and settings as the API; scale
+  # with `docker compose up -d --scale worker=2` (claims are atomic, so workers never run the same investigation).
+  worker:
+    build: ./backend
+    restart: unless-stopped
+    command: ["python", "-m", "app.worker"]
+    environment:
+      OPSPILOT_DATABASE_URL: postgresql+psycopg://opspilot:${POSTGRES_PASSWORD}@postgres:5432/opspilot
+      OPSPILOT_PROMETHEUS_URL: http://prometheus:9090
+      OPSPILOT_LOKI_URL: http://loki:3100
+      OPSPILOT_TEMPO_URL: http://tempo:3200
+      OPSPILOT_SIMULATOR_URLS: '{"gateway":"http://gateway:8001","orders":"http://orders:8002","payments":"http://payments:8003"}'
+      OPSPILOT_LLM_PROVIDER: ${OPSPILOT_LLM_PROVIDER:-stub}
+      OPSPILOT_LLM_MODEL: ${OPSPILOT_LLM_MODEL:-claude-sonnet-5-5}
+      OPSPILOT_ANTHROPIC_API_KEY: ${OPSPILOT_ANTHROPIC_API_KEY:-}
+      OPSPILOT_AUTH_USERS: ${OPSPILOT_AUTH_USERS:?copy .env.example to .env and set OPSPILOT_AUTH_USERS}
+      OPSPILOT_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_METRIC_EXPORT_INTERVAL: "5000"
+    depends_on:
+      backend:
+        condition: service_healthy  # the API container applies the migrations
 
   frontend:
     build: ./frontend

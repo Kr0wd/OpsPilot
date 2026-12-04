@@ -9,7 +9,9 @@ from sqlalchemy.pool import StaticPool
 import app.models  # noqa: F401
 from app.config import get_settings
 from app.db import Base, get_session
+from app.api.recovery import get_verification_source
 from app.main import create_app
+from app.telemetry.fixture import FixtureTelemetrySource
 
 
 USERS = [
@@ -64,4 +66,5 @@ def client(engine):
 
     app = create_app()
     app.dependency_overrides[get_session] = override
+    app.dependency_overrides[get_verification_source] = FixtureTelemetrySource  # offline unless a test says otherwise
     return TestClient(app, headers=auth("alice"))  # default caller: an approver

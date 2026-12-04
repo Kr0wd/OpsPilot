@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from app import observability
@@ -32,6 +33,11 @@ def create_app() -> FastAPI:
     app.include_router(incidents.router, dependencies=viewer)
     app.include_router(investigations.router, dependencies=viewer)
     app.include_router(recovery.router, dependencies=viewer)
+
+    @app.exception_handler(Exception)
+    async def _unhandled(request: Request, exc: Exception) -> JSONResponse:
+        observability.log.exception("unhandled error on %s %s", request.method, request.url.path)
+        return JSONResponse({"detail": "internal error"}, status_code=500)  # the cause stays in the server log
 
     @app.get("/auth/me", response_model=Me, tags=["auth"])
     def me(user: AuthUser = Depends(current_user)) -> AuthUser:
