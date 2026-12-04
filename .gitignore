@@ -12,3 +12,9 @@ dist/
 *.key
 *.p12
 id_rsa*
+
+# test and tool artifacts
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/

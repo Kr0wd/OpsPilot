@@ -1,0 +1,58 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    services:
+      postgres:  # disposable database for the Alembic migration test (the test drops and recreates its schema)
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: opspilot
+          POSTGRES_PASSWORD: testonly
+          POSTGRES_DB: opspilot
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U opspilot" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      OPSPILOT_TEST_DATABASE_URL: postgresql+psycopg://opspilot:testonly@127.0.0.1:5432/opspilot
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-dev.lock
+      - run: pip install -r requirements-dev.lock
+      - name: Lint
+        run: python -m ruff check backend simulator evaluation --select E9,F63,F7,F82
+      - name: Backend tests
+        working-directory: backend
+        run: python -m pytest -q -p no:cacheprovider
+      - name: Simulator and evaluation tests (live-stack tests skip without the Docker stack)
+        working-directory: simulator
+        run: python -m pytest -q -p no:cacheprovider
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
