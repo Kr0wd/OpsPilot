@@ -16,6 +16,7 @@ from app.config import Settings
 from app.telemetry.base import TelemetrySource, TimeRange
 from app.telemetry.stack import StackTelemetrySource
 from simulator.services import create_gateway, create_orders, create_payments
+from simulator.stack import AUTH, CONTROL_TOKEN
 from simulator.telemetry import Telemetry
 
 pytestmark = pytest.mark.skipif(not os.environ.get("OPSPILOT_TEST_STACK"), reason="OPSPILOT_TEST_STACK not set")
@@ -35,9 +36,10 @@ def eventually(fn, timeout_s: float = 90.0):
 def incident():
     uid = f"inc-{uuid.uuid4().hex[:8]}"
     tel = {n: Telemetry(n, "http://localhost:4318") for n in ("gateway", "orders", "payments")}
-    payments = TestClient(create_payments(tel["payments"], 0.05))
-    orders = TestClient(create_orders(tel["orders"], payments, 0.05))
-    gateway = TestClient(create_gateway(tel["gateway"], orders, 0.05))
+    t, h = CONTROL_TOKEN, AUTH
+    payments = TestClient(create_payments(tel["payments"], 0.05, t), headers=h)
+    orders = TestClient(create_orders(tel["orders"], payments, 0.05, t), headers=h)
+    gateway = TestClient(create_gateway(tel["gateway"], orders, 0.05, t), headers=h)
     assert payments.post("/faults", json={"kind": "db_failure", "incident_id": uid}).status_code == 201
     assert gateway.post("/checkout", json={"order_id": uid}).status_code == 502
     for t in tel.values():

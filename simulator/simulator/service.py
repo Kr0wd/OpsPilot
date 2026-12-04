@@ -1,11 +1,15 @@
 """Shared service runtime: request handling with tracing, metrics, logs and
-fault injection, plus the control endpoints (/faults, /health)."""
+fault injection, plus the control endpoints (/faults, /actions, /recovery-mode, /health).
 
+The control endpoints can break and repair the service, so they need `Authorization: Bearer <control token>`.
+With no token configured they are disabled (503), never open. The workload routes and /health stay open."""
+
+import hmac
 import time
 from collections.abc import Callable
 
 import httpx
-from fastapi import Body, FastAPI, HTTPException, Request
+from fastapi import Body, Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from opentelemetry.propagate import extract, inject
 from opentelemetry.trace import SpanKind, Status, StatusCode
@@ -20,6 +24,7 @@ from simulator.faults import (
     FaultKind,
     FaultRegistry,
     FaultSpec,
+    RecoveryMode,
     ServiceError,
 )
 from simulator.telemetry import INCIDENT_ATTR, Telemetry
@@ -102,6 +107,7 @@ class Runtime:
     # -- request handling --------------------------------------------------
     def serve(self, request: Request, route: str, work: Work, payload: dict) -> JSONResponse:
         started = time.perf_counter()
+        self.faults.tick()
         with self.t.tracer.start_as_current_span(
             f"{request.method} {route}", context=extract(dict(request.headers)), kind=SpanKind.SERVER
         ) as span:
@@ -122,9 +128,22 @@ class Runtime:
             return JSONResponse(body, status_code=status)
 
 
-def build_app(rt: Runtime, routes: dict[str, Work]) -> FastAPI:
+MIN_CONTROL_TOKEN = 20
+
+
+def build_app(rt: Runtime, routes: dict[str, Work], control_token: str | None = None) -> FastAPI:
     app = FastAPI(title=f"sim-{rt.name}")
     app.state.runtime = rt
+
+    def control(request: Request) -> None:
+        if not control_token or len(control_token) < MIN_CONTROL_TOKEN:
+            raise HTTPException(503, "simulator control is disabled: no valid control token is configured")
+        scheme, _, presented = request.headers.get("authorization", "").partition(" ")
+        if scheme.lower() != "bearer" or not hmac.compare_digest(presented.encode(), control_token.encode()):
+            rt._log("warning", "control request denied: missing or invalid token")  # never logs the token
+            raise HTTPException(401, "missing or invalid control token", headers={"WWW-Authenticate": "Bearer"})
+
+    guarded = [Depends(control)]
 
     def make(route: str, work: Work):
         def handler(request: Request, payload: dict = Body(default_factory=dict)):
@@ -139,11 +158,11 @@ def build_app(rt: Runtime, routes: dict[str, Work]) -> FastAPI:
     def health() -> dict[str, str]:
         return {"status": "ok", "service": rt.name}
 
-    @app.get("/faults")
+    @app.get("/faults", dependencies=guarded)
     def list_faults() -> list[FaultSpec]:
         return rt.faults.active()
 
-    @app.post("/faults", status_code=201)
+    @app.post("/faults", status_code=201, dependencies=guarded)
     def inject_fault(spec: FaultSpec) -> FaultSpec:
         try:
             rt.faults.inject(spec)
@@ -152,14 +171,19 @@ def build_app(rt: Runtime, routes: dict[str, Work]) -> FastAPI:
         rt._log("warning", "fault injection control received")  # operator action, no fault details
         return spec
 
-    @app.post("/actions")
+    @app.post("/actions", dependencies=guarded)
     def apply_action(req: ActionRequest) -> dict[str, int]:
         """Recovery control used by the sandboxed executor."""
         cleared = rt.faults.recover(req.action, req.target, rt.name)
         rt._log("info", "recovery action %s on %s applied", req.action, req.target)
         return {"cleared": cleared}
 
-    @app.delete("/faults", status_code=204)
+    @app.put("/recovery-mode", dependencies=guarded)
+    def set_recovery_mode(mode: RecoveryMode) -> RecoveryMode:
+        rt.faults.mode = mode
+        return mode
+
+    @app.delete("/faults", status_code=204, dependencies=guarded)
     def clear_faults() -> None:
         rt.faults.clear()
 
