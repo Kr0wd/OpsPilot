@@ -11,6 +11,7 @@ from typing import TypedDict
 from langgraph.graph import END, START, StateGraph
 
 from app import observability as obs
+from app.agent.contract import flag_untrusted
 from app.agent.llm import LLM
 from app.agent.schemas import (
     Hypothesis,
@@ -20,6 +21,7 @@ from app.agent.schemas import (
     Score,
 )
 from app.agent.schemas import EvidenceItem
+from app.agent.scope import Scope
 from app.agent.tools import Toolbox
 from app.models import EvidenceKind, InvestigationOutcome
 from app.telemetry.base import TelemetrySource, TimeRange
@@ -81,13 +83,21 @@ def _cleared_since(tools: Toolbox, items: list[EvidenceItem]) -> datetime | None
     return max(datetime.fromisoformat(e.data["last"]) for e in logs)
 
 
-def build_graph(source: TelemetrySource, llm: LLM, time_range: TimeRange):
-    tools = Toolbox(source, time_range)
+def _drain(llm: LLM) -> list[str]:
+    """Limits the provider applied (for example evidence it did not send): reported, never silent."""
+    drain = getattr(llm, "drain_notes", None)
+    return drain() if callable(drain) else []
+
+
+def build_graph(source: TelemetrySource, llm: LLM, time_range: TimeRange, incident: IncidentInfo | None = None):
+    scope = Scope(time_range, str(incident.id), incident.telemetry_ref) if incident else None
+    tools = Toolbox(source, time_range, scope)
 
     def triage(state: State) -> State:
         service = state["incident"].service
         evidence = _merge({}, tools.error_traces(service))
         services = {service} | {s for e in evidence.values() for s in e.data["services"]}
+        tools.services = services
         for svc in sorted(services):
             evidence = _merge(evidence, tools.logs(svc))
         for query in ("http_server_requests_total", "dependency_errors_total"):
@@ -101,7 +111,10 @@ def build_graph(source: TelemetrySource, llm: LLM, time_range: TimeRange):
         return {"evidence": evidence}
 
     def hypothesize(state: State) -> State:
-        drafts = llm.hypothesize(state["incident"], list(state["evidence"].values()))
+        evidence = list(state["evidence"].values())
+        tools.gaps.extend(flag_untrusted(state["incident"], evidence))  # visible to a human, whatever the model does
+        drafts = llm.hypothesize(state["incident"], evidence)
+        tools.gaps.extend(_drain(llm))
         if len(drafts) > MAX_DRAFTS:  # never drop candidates silently: a human must be able to see the cut
             tools.gaps.append(f"{len(drafts) - MAX_DRAFTS} of {len(drafts)} proposed hypotheses were not examined (limit {MAX_DRAFTS})")
         return {"drafts": drafts[:MAX_DRAFTS]}
@@ -122,7 +135,9 @@ def build_graph(source: TelemetrySource, llm: LLM, time_range: TimeRange):
         return {"evidence": evidence}
 
     def correlate(state: State) -> State:
-        return {"scores": llm.correlate(state["drafts"], list(state["evidence"].values()))}
+        scores = llm.correlate(state["drafts"], list(state["evidence"].values()))
+        tools.gaps.extend(n for n in _drain(llm) if n not in tools.gaps)
+        return {"scores": scores}
 
     def conclude(state: State) -> State:
         evidence, drafts = state["evidence"], state.get("drafts", [])
@@ -171,6 +186,7 @@ def build_graph(source: TelemetrySource, llm: LLM, time_range: TimeRange):
         for h in identified:
             if h.category == "config_error":
                 tools.gaps.append(MASKING_GAP.format(service=h.service))
+        tools.finish(list(evidence.values()), tools.services)  # scoping exclusions, conflicts, missing telemetry
         gaps = tools.gaps
         if cleared_notes:
             summary += " Cleared, no longer active: " + "; ".join(cleared_notes) + "."
@@ -205,4 +221,4 @@ def build_graph(source: TelemetrySource, llm: LLM, time_range: TimeRange):
 def investigate(
     incident: IncidentInfo, source: TelemetrySource, llm: LLM, time_range: TimeRange
 ) -> InvestigationResult:
-    return build_graph(source, llm, time_range).invoke({"incident": incident})["result"]
+    return build_graph(source, llm, time_range, incident).invoke({"incident": incident})["result"]

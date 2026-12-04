@@ -4,7 +4,6 @@ the simulator's injected faults lives in simulator/tests/test_agent_accuracy.py.
 import uuid
 from datetime import UTC, datetime, timedelta
 
-import httpx
 import pytest
 from sqlalchemy import select
 
@@ -42,6 +41,7 @@ DB_ERR = "could not connect to server: Connection refused (db:5432)"
 
 def db_failure_source(logs: bool = True, trace: bool = True, metric: bool = True) -> FixtureTelemetrySource:
     log = LogEntry(timestamp=NOW, service="payments", level="ERROR", message=DB_ERR, trace_id="t" * 32)
+    log2 = log.model_copy(update={"timestamp": NOW + timedelta(seconds=1)})  # identical entries are duplicates now
     spans = [
         Span(span_id="1", service="payments", operation="POST /payments", start=NOW, duration_ms=3, error=True),
         Span(span_id="2", parent_id="1", service="payments", operation="db.query", start=NOW, duration_ms=1, error=True),
@@ -52,7 +52,7 @@ def db_failure_source(logs: bool = True, trace: bool = True, metric: bool = True
         points=[MetricPoint(timestamp=NOW, value=2)],
     )
     return FixtureTelemetrySource(
-        logs=[log, log] if logs else [],
+        logs=[log, log2] if logs else [],
         traces=[Trace(trace_id="a" * 32, spans=spans)] if trace else [],
         metrics=[series] if metric else [],
     )
@@ -249,40 +249,8 @@ def test_unknown_incident_raises(db):
 
 
 # -- LLM provider seam ---------------------------------------------------------------------------
-def anthropic(handler) -> AnthropicLLM:
-    return AnthropicLLM("sk-test", "claude-sonnet-5-5", httpx.Client(transport=httpx.MockTransport(handler)))
-
-
-def reply(text: str):
-    return lambda r: httpx.Response(200, json={"content": [{"type": "text", "text": text}]})
-
-
-def test_anthropic_request_shape_and_parsing():
-    seen = []
-    ok = reply('Sure: {"hypotheses":[{"category":"db_failure","service":"payments","description":"d"}]}')
-
-    def handler(r: httpx.Request):
-        seen.append(r)
-        return ok(r)
-
-    drafts = anthropic(handler).hypothesize(INFO, [])
-    assert drafts[0].service == "payments"
-    req = seen[0]
-    assert str(req.url) == "https://api.anthropic.com/v1/messages"
-    assert req.headers["x-api-key"] == "sk-test" and req.headers["anthropic-version"] == "2023-06-01"
-    body = httpx.Response(200, content=req.content).json()
-    assert body["model"] == "claude-sonnet-5-5" and "untrusted" in body["system"]
-
-
-def test_anthropic_scores_parse_as_is_and_conclude_is_what_rejects_them():
-    llm = anthropic(reply('{"scores":[{"index":0,"confidence":0.9,"evidence_ids":["fake"],"rationale":"r"}]}'))
-    assert llm.correlate([DRAFT], [])[0].evidence_ids == ["fake"]
-
-
-@pytest.mark.parametrize("handler", [reply("no json here"), reply('{"wrong":1}'), lambda r: httpx.Response(500)])
-def test_anthropic_bad_output_or_http_error_raises_llm_error(handler):
-    with pytest.raises(LLMError):
-        anthropic(handler).hypothesize(INFO, [])
+# The Anthropic provider's request shape, validation, retries and injection handling are tested offline in
+# tests/test_llm_contract.py.
 
 
 def test_get_llm_selection():

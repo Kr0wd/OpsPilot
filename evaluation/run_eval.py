@@ -12,6 +12,7 @@ report is computed from recorded results."""
 
 import argparse
 import json
+import os
 import sys
 import time
 import uuid
@@ -24,12 +25,13 @@ sys.path[:0] = [str(ROOT / "backend"), str(ROOT / "simulator")]
 import httpx  # noqa: E402
 
 from app.agent.graph import investigate  # noqa: E402
+from app.agent.contract import LLMError  # noqa: E402
 from app.agent.llm import LLM, get_llm  # noqa: E402
 from app.agent.schemas import IncidentInfo, InvestigationResult  # noqa: E402
 from app.config import Settings  # noqa: E402
 from app.telemetry.base import LogEntry, MetricSeries, TelemetrySource, TimeRange, Trace  # noqa: E402
 from evaluation.scenarios import SCENARIOS, Scenario  # noqa: E402
-from evaluation.scoring import ScenarioResult, score  # noqa: E402
+from evaluation.scoring import ScenarioResult, score, score_llm  # noqa: E402
 
 LIVE_URLS = {"gateway": "http://127.0.0.1:8001", "orders": "http://127.0.0.1:8002", "payments": "http://127.0.0.1:8003"}
 
@@ -62,8 +64,11 @@ class ScenarioScopedSource(TelemetrySource):
         return any(s.incident_id == self._tag for s in trace.spans)
 
 
-def _record(scn: Scenario, trial: int, result: InvestigationResult, seconds: float) -> ScenarioResult:
+def _record(scn: Scenario, trial: int, result: InvestigationResult, seconds: float, own_tag: str = "") -> ScenarioResult:
+    foreign = sum(1 for e in result.evidence if set(e.data.get("incident_ids", [])) - {own_tag})
     return ScenarioResult(
+        evidence_items=len(result.evidence),
+        foreign_evidence=foreign,
         scenario=scn.name,
         expected=set(scn.expected),
         hypotheses=[
@@ -79,8 +84,19 @@ def _record(scn: Scenario, trial: int, result: InvestigationResult, seconds: flo
     )
 
 
-def _incident(scn: Scenario) -> IncidentInfo:
-    return IncidentInfo(id=uuid.uuid4(), title=f"eval: {scn.name}", service=scn.reported_at)
+def guarded(run, scn: Scenario, trial: int) -> ScenarioResult:
+    """Run one scenario; a model that cannot answer becomes a recorded failure (a miss), not a crashed evaluation."""
+    started = time.perf_counter()
+    try:
+        return run()
+    except LLMError as e:
+        return ScenarioResult(scenario=scn.name, expected=set(scn.expected), hypotheses=[], evidence_ids=set(),
+                              outcome="failed", seconds=round(time.perf_counter() - started, 3), trial=trial,
+                              masked=scn.masked, failure=e.kind)
+
+
+def _incident(scn: Scenario, tag: str | None = None) -> IncidentInfo:
+    return IncidentInfo(id=uuid.uuid4(), title=f"eval: {scn.name}", service=scn.reported_at, telemetry_ref=tag)
 
 
 def run_inprocess(scn: Scenario, trial: int, llm: LLM) -> ScenarioResult:
@@ -88,7 +104,7 @@ def run_inprocess(scn: Scenario, trial: int, llm: LLM) -> ScenarioResult:
 
     stack = Stack(incident_id=f"eval-{uuid.uuid4().hex[:8]}")  # fresh services and telemetry per scenario
     for f in scn.faults:
-        extra = {"target": f.target} if f.target else {}
+        extra = {**({"target": f.target} if f.target else {}), **({"incident_id": f.incident} if f.incident else {})}
         assert stack.inject(f.service, f.kind, **extra).status_code == 201, f
     for _ in range(scn.traffic):
         stack.checkout()
@@ -98,12 +114,13 @@ def run_inprocess(scn: Scenario, trial: int, llm: LLM) -> ScenarioResult:
         for _ in range(scn.traffic):
             stack.checkout()
     started = time.perf_counter()
-    result = investigate(_incident(scn), stack.source(), llm, window())
-    return _record(scn, trial, result, time.perf_counter() - started)
+    result = investigate(_incident(scn, stack.incident_id), stack.source(), llm, window())
+    return _record(scn, trial, result, time.perf_counter() - started, stack.incident_id)
 
 
 def run_live(scn: Scenario, trial: int, llm: LLM, source: TelemetrySource, settle_s: float) -> ScenarioResult:
-    http = httpx.Client(timeout=10)
+    token = os.environ.get("OPSPILOT_SIM_CONTROL_TOKEN")  # the same token the stack was started with
+    http = httpx.Client(timeout=10, headers={"Authorization": f"Bearer {token}"} if token else {})
 
     def clear_faults() -> None:
         for url in LIVE_URLS.values():
@@ -114,7 +131,7 @@ def run_live(scn: Scenario, trial: int, llm: LLM, source: TelemetrySource, settl
     incident_id = f"eval-{uuid.uuid4().hex[:8]}"
     try:
         for f in scn.faults:
-            body = {"kind": f.kind, "incident_id": incident_id, **({"target": f.target} if f.target else {})}
+            body = {"kind": f.kind, "incident_id": f.incident or incident_id, **({"target": f.target} if f.target else {})}
             http.post(f"{LIVE_URLS[f.service]}/faults", json=body).raise_for_status()
         send_traffic = lambda: [  # noqa: E731
             http.post(f"{LIVE_URLS['gateway']}/checkout", json={"order_id": incident_id}) for _ in range(scn.traffic)
@@ -129,11 +146,12 @@ def run_live(scn: Scenario, trial: int, llm: LLM, source: TelemetrySource, settl
     time.sleep(settle_s)  # fixed: telemetry needs time to land in Loki/Tempo/Prometheus; no retry on a wrong answer
     window = TimeRange(start=begin - timedelta(seconds=10), end=datetime.now(UTC) + timedelta(minutes=1))
     started = time.perf_counter()
-    result = investigate(_incident(scn), ScenarioScopedSource(source, incident_id), llm, window)
-    return _record(scn, trial, result, time.perf_counter() - started)
+    result = investigate(_incident(scn, incident_id), ScenarioScopedSource(source, incident_id), llm, window)
+    return _record(scn, trial, result, time.perf_counter() - started, incident_id)
 
 
-def build_report(mode: str, llm_name: str, trials: int, results: list[ScenarioResult], settle: float | None) -> dict:
+def build_report(mode: str, llm_name: str, trials: int, results: list[ScenarioResult], settle: float | None,
+                 llm_stats: dict | None = None) -> dict:
     return {
         "mode": mode,
         "llm": llm_name,
@@ -141,6 +159,7 @@ def build_report(mode: str, llm_name: str, trials: int, results: list[ScenarioRe
         "settle_seconds": settle,
         "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "aggregate": score(results),
+        "llm_calls": score_llm(llm_stats),  # measured on the wire; null for the stub
         "results": [r.to_json() for r in results],
     }
 
@@ -153,6 +172,10 @@ def format_table(report: dict) -> str:
     a = report["aggregate"]
     lines += ["", f"runs={a['runs']}  exact-match accuracy={a['exact_match_accuracy']} (excluding {a['masked_scenario_runs']} masked: {a['exact_match_accuracy_excluding_masked']})  precision={a['precision']}  recall={a['recall']}  f1={a['f1']}"]
     lines.append(f"false alarms on no-fault scenarios={a['false_alarm_rate_on_no_fault_scenarios']}  citation validity={a['citation_validity']}")
+    lines.append(f"evidence items={a['evidence_items']}  from other incidents={a['foreign_evidence_items']}  isolation rate={a['evidence_isolation_rate']}")
+    lines.append(f"failed runs={a['failed_runs']} {a['failures_by_kind'] or ''}")
+    if (c := report.get("llm_calls")):
+        lines.append(f"model output validity={c['output_validity_rate']}  retries={c['retries']}  timeouts={c['timeouts']}  rate limits={c['rate_limits']}  tokens in/out={c['input_tokens']}/{c['output_tokens']}")
     return "\n".join(lines)
 
 
@@ -178,11 +201,16 @@ def main(argv: list[str] | None = None) -> int:
     results: list[ScenarioResult] = []
     for trial in range(args.trials):
         for scn in chosen:
-            r = run_inprocess(scn, trial, llm) if args.mode == "inprocess" else run_live(scn, trial, llm, source, args.settle)
+            r = guarded(
+                (lambda: run_inprocess(scn, trial, llm)) if args.mode == "inprocess"
+                else (lambda: run_live(scn, trial, llm, source, args.settle)),
+                scn, trial,
+            )
             results.append(r)
-            print(f"[trial {trial + 1}/{args.trials}] {scn.name}: {'ok' if r.exact else 'MISS'}", file=sys.stderr, flush=True)
+            print(f"[trial {trial + 1}/{args.trials}] {scn.name}: {'FAILED:' + r.failure if r.failure else 'ok' if r.exact else 'MISS'}", file=sys.stderr, flush=True)
 
-    report = build_report(args.mode, args.llm, args.trials, results, args.settle if args.mode == "live" else None)
+    report = build_report(args.mode, args.llm, args.trials, results, args.settle if args.mode == "live" else None,
+                          getattr(llm, "stats", None) and llm.stats.snapshot())
     print(format_table(report))
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)

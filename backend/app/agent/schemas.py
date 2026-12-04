@@ -13,6 +13,7 @@ class IncidentInfo(BaseModel):
     title: str
     description: str = ""
     service: str  # the service the incident was reported against (entry point of the search)
+    telemetry_ref: str | None = None  # the incident tag this incident's telemetry carries, when it differs from `id`
 
 
 class EvidenceItem(BaseModel):
