@@ -3,50 +3,48 @@
   "llm": "nvidia",
   "trials": 1,
   "settle_seconds": null,
-  "created_at": "2026-12-04T09:15:25+00:00",
+  "created_at": "2026-12-04T10:12:12+00:00",
   "aggregate": {
     "runs": 2,
-    "exact_match_accuracy": 0.0,
-    "exact_match_accuracy_excluding_masked": 0.0,
+    "exact_match_accuracy": 0.5,
+    "exact_match_accuracy_excluding_masked": 0.5,
     "masked_scenario_runs": 0,
     "masked_blind_spot_disclosure_rate": null,
-    "precision": 0.0,
-    "recall": 0.0,
-    "f1": 0.0,
-    "true_positives": 0,
-    "false_positives": 2,
-    "false_negatives": 2,
-    "top1_hit_rate_on_fault_scenarios": 0.0,
+    "precision": 0.6667,
+    "recall": 1.0,
+    "f1": 0.8,
+    "true_positives": 2,
+    "false_positives": 1,
+    "false_negatives": 0,
+    "top1_hit_rate_on_fault_scenarios": 1.0,
     "false_alarm_rate_on_no_fault_scenarios": null,
     "citation_validity": 1.0,
-    "mean_confidence_correct": null,
-    "mean_confidence_incorrect": 0.6833,
-    "evidence_items": 16,
+    "mean_confidence_correct": 0.95,
+    "mean_confidence_incorrect": 0.375,
+    "evidence_items": 32,
     "foreign_evidence_items": 0,
     "evidence_isolation_rate": 1.0,
-    "failed_runs": 1,
-    "run_failure_rate": 0.5,
-    "failures_by_kind": {
-      "timeout": 1
-    },
-    "exact_match_accuracy_on_completed_runs": 0.0,
-    "mean_investigation_seconds": 21.132
+    "failed_runs": 0,
+    "run_failure_rate": 0.0,
+    "failures_by_kind": {},
+    "exact_match_accuracy_on_completed_runs": 0.5,
+    "mean_investigation_seconds": 25.2655
   },
   "llm_calls": {
-    "calls": 3,
-    "attempts": 3,
-    "valid": 2,
+    "calls": 4,
+    "attempts": 4,
+    "valid": 4,
     "invalid_output": 0,
     "retries": 0,
-    "timeouts": 1,
+    "timeouts": 0,
     "rate_limits": 0,
     "server_errors": 0,
-    "failures": 1,
-    "input_tokens": 5921,
-    "output_tokens": 1522,
+    "failures": 0,
+    "input_tokens": 11894,
+    "output_tokens": 2678,
     "output_validity_rate": 1.0,
     "retry_rate": 0.0,
-    "call_failure_rate": 0.3333
+    "call_failure_rate": 0.0
   },
   "results": [
     {
@@ -59,51 +57,49 @@
       ],
       "hypotheses": [
         {
-          "category": "database_connectivity",
+          "category": "db_failure",
           "service": "payments",
           "confidence": 0.95,
           "evidence_ids": [
-            "fc49fea9-08f2-4434-aeb3-a2730746f750",
-            "575c1b98-79e9-4a2e-9126-485ca0fb6d5f",
-            "7603254a-af72-42db-934b-453868b472fe",
-            "d97ef508-77f6-4911-9b31-0693d06a2abb",
-            "720be182-9cd8-49ae-ba53-5d0ecba68e8b",
-            "6194a885-b2b0-4609-b8a0-2f456c9229f4",
-            "9d90b305-8393-4271-a02a-3508dc8200d4",
-            "80b83ef7-75e0-4ca8-b49d-65bdc2a5b99d",
-            "bd261da2-0420-4000-8665-677fc47b1e29",
-            "7f6aea2e-9a75-484e-bd50-eaa5574f0964",
-            "1898c440-c291-49c9-9dfe-646c0e575dfe",
-            "4ea0793a-18eb-437c-9fa3-638c97d47664"
+            "9308dffe-1122-403f-b41b-bbe943f11859",
+            "c8801f45-597d-4b28-9b15-b11af92a1231",
+            "1f776b7b-e15e-4392-841f-26a796b33d22",
+            "983919e2-d4ec-4fa7-a428-0e63bb12ea68",
+            "1208f6b5-4009-4b5a-8be9-69917ff49ac0",
+            "70d48a9e-b2eb-4871-ad9d-e1a743b5edb2",
+            "5e6348b5-98ad-427e-97c3-ab94990bd6da",
+            "a635e1ec-d83a-491b-8b01-bc5a21622e4d",
+            "d819ebc1-453d-4658-a3d7-8eb3900f96c9",
+            "674de852-0ab4-4beb-b114-12d48770cf94"
           ]
         },
         {
-          "category": "dependency_failure",
+          "category": "dependency_timeout",
           "service": "orders",
-          "confidence": 0.85,
+          "confidence": 0.6,
           "evidence_ids": [
-            "720be182-9cd8-49ae-ba53-5d0ecba68e8b",
-            "6194a885-b2b0-4609-b8a0-2f456c9229f4",
-            "1898c440-c291-49c9-9dfe-646c0e575dfe",
-            "9d90b305-8393-4271-a02a-3508dc8200d4",
-            "80b83ef7-75e0-4ca8-b49d-65bdc2a5b99d",
-            "bd261da2-0420-4000-8665-677fc47b1e29",
-            "7f6aea2e-9a75-484e-bd50-eaa5574f0964",
-            "4ea0793a-18eb-437c-9fa3-638c97d47664"
+            "983919e2-d4ec-4fa7-a428-0e63bb12ea68",
+            "1208f6b5-4009-4b5a-8be9-69917ff49ac0",
+            "5946b04d-1dba-40c0-a059-90a33a05f3fc",
+            "70d48a9e-b2eb-4871-ad9d-e1a743b5edb2",
+            "5e6348b5-98ad-427e-97c3-ab94990bd6da",
+            "6f34fca2-ef02-46c2-9c98-f2b1b0e59ed6"
           ]
         },
         {
-          "category": "fault_injection",
+          "category": "config_error",
           "service": "payments",
-          "confidence": 0.25,
+          "confidence": 0.3,
           "evidence_ids": [
-            "e87b92c2-a73f-4df7-93b9-7826e2346d93"
+            "9308dffe-1122-403f-b41b-bbe943f11859",
+            "c8801f45-597d-4b28-9b15-b11af92a1231",
+            "1f776b7b-e15e-4392-841f-26a796b33d22"
           ]
         }
       ],
       "evidence_ids": 16,
       "outcome": "root_cause_identified",
-      "seconds": 12.166,
+      "seconds": 40.535,
       "trial": 0,
       "masked": "",
       "gaps": [],
@@ -112,11 +108,11 @@
       "failure": "",
       "predicted": [
         [
-          "database_connectivity",
+          "db_failure",
           "payments"
         ],
         [
-          "dependency_failure",
+          "dependency_timeout",
           "orders"
         ]
       ],
@@ -130,18 +126,56 @@
           "payments"
         ]
       ],
-      "hypotheses": [],
-      "evidence_ids": 0,
-      "outcome": "failed",
-      "seconds": 30.098,
+      "hypotheses": [
+        {
+          "category": "db_failure",
+          "service": "payments",
+          "confidence": 0.95,
+          "evidence_ids": [
+            "ea3785ed-3f4b-4df5-8461-071b29ab298e",
+            "ac638e52-75a5-4ddd-8b6e-fc592b1c0e54",
+            "1895da73-1d88-4838-b1fe-a52e06abcf4b",
+            "a25051e1-17cd-4a7b-816c-ceb4bdc32d5d",
+            "b962920a-6105-401c-b5e4-465c12bf8d13",
+            "c892e422-9e31-4761-b47d-7ecfa43c1475"
+          ]
+        },
+        {
+          "category": "config_error",
+          "service": "payments",
+          "confidence": 0.4,
+          "evidence_ids": [
+            "ea3785ed-3f4b-4df5-8461-071b29ab298e",
+            "ac638e52-75a5-4ddd-8b6e-fc592b1c0e54"
+          ]
+        },
+        {
+          "category": "dependency_timeout",
+          "service": "orders",
+          "confidence": 0.2,
+          "evidence_ids": [
+            "b962920a-6105-401c-b5e4-465c12bf8d13",
+            "22efaffa-f85b-41f7-9049-84b4bf176170",
+            "096dc9dd-f8db-4cb5-b413-e5d9451455dc"
+          ]
+        }
+      ],
+      "evidence_ids": 16,
+      "outcome": "root_cause_identified",
+      "seconds": 9.996,
       "trial": 0,
       "masked": "",
       "gaps": [],
-      "evidence_items": 0,
+      "evidence_items": 16,
       "foreign_evidence": 0,
-      "failure": "timeout",
-      "predicted": [],
-      "exact": false
+      "failure": "",
+      "predicted": [
+        [
+          "db_failure",
+          "payments"
+        ]
+      ],
+      "exact": true
     }
   ]
 }

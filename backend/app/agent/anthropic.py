@@ -38,7 +38,8 @@ SYSTEM = (
 _HYPOTHESIZE = (
     "submit_hypotheses",
     "Propose up to 4 distinct root-cause hypotheses (category, service, description) and, for each, up to 3 read-only "
-    "checks (tool logs|traces|metrics) that would confirm or refute it.",
+    "checks (tool logs|traces|metrics) that would confirm or refute it. `category` must be exactly one of: "
+    "db_failure, redis_outage, config_error, dependency_timeout.",
     HypothesesResponse,
 )
 _CORRELATE = (

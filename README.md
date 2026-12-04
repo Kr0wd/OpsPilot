@@ -11,6 +11,36 @@ right role must approve before anything runs.
 > and evaluation results come from the stub. The `anthropic` provider exists but has never been run live. The only
 > execution target is the bundled simulator. See [Known limitations](#known-limitations).
 
+## Summary
+
+**Problem:** an LLM that reads production telemetry will confidently invent causes and can be steered by text inside
+the logs it reads, so the engineering question is how to get useful root-cause hypotheses from it without trusting it.
+
+```mermaid
+flowchart LR
+    T[Loki / Prometheus / Tempo] --> S[Incident-scoped evidence]
+    S --> H[Deterministic correlation]
+    H --> L[LLM: hypothesize + score]
+    L --> V{Schema + citation check}
+    V -->|invalid / uncited| X[Discarded, shown as a gap]
+    V -->|valid| R[Ranked root causes]
+    R --> P[Proposed actions]
+    P --> A[Human approval gate]
+    A --> E[Executor, allow-listed]
+    E --> VF[Independent verification]
+```
+
+### Key AI Engineering Decisions
+
+| Decision | Why | Where |
+|---|---|---|
+| Deterministic correlation before the LLM | Evidence is scoped, deduplicated and ranked by code, so the model reasons over facts and a stub can replace it in tests | `backend/app/agent/scope.py`, `graph.py` |
+| Pydantic schema + citation grounding | Strict tool-call schema; a hypothesis that cites no real evidence id is dropped, a single citation caps confidence | `agent/contract.py`, `graph.py:conclude` |
+| Approval gates | Models only propose; an `approver` must approve and execute, only allow-listed actions run, once, with audit rows | `recovery/service.py`, `recovery/catalog.py` |
+| Token / thinking controls | Output-token cap, bounded attempts, per-attempt timeout, thinking disabled, recorded (not estimated) token counts | `agent/anthropic.py`, `config.py` |
+
+Study notes for interviews: [docs/STUDY_GUIDE.md](docs/STUDY_GUIDE.md).
+
 ## Security notes
 
 - **Authentication and roles.** Every API endpoint except `/health*` needs `Authorization: Bearer <token>`.
@@ -164,7 +194,7 @@ All settings are environment variables (`.env` is read by Compose; see `.env.exa
 | `OPSPILOT_LLM_PROVIDER` | `stub` | `stub` (deterministic, offline) or `anthropic` |
 | `OPSPILOT_LLM_MODEL` | `claude-sonnet-5-5` | model used by the `anthropic` provider |
 | `OPSPILOT_ANTHROPIC_API_KEY` | empty | only for the `anthropic` provider; held as a secret, never logged or returned |
-| `OPSPILOT_LLM_TIMEOUT_S` / `_MAX_ATTEMPTS` | `30` / `3` | per-attempt timeout; bounded HTTP attempts per model call (backoff, `Retry-After` honoured, capped) |
+| `OPSPILOT_LLM_TIMEOUT_S` / `_MAX_ATTEMPTS` | `60` / `3` | per-attempt timeout; bounded HTTP attempts per model call (backoff, `Retry-After` honoured, capped) |
 | `OPSPILOT_LLM_MAX_OUTPUT_TOKENS` / `_MAX_INPUT_CHARS` | `2000` / `60000` | output token cap; evidence beyond the input budget is not sent and is reported as a gap |
 | `OPSPILOT_SIM_CONTROL_TOKEN` | none (required by Compose) | bearer token for the simulators' control endpoints; the executor presents it. Unset = control disabled, recovery actions fail closed |
 | `OPSPILOT_RATE_LIMIT_PER_MIN` / `_POLL_PER_MIN` | `30` / `120` | per-user budgets for consequential operations / verification polls (429 + `Retry-After` over budget) |
@@ -366,6 +396,12 @@ Two scenarios (`db_failure@payments` and its "reported at orders" variant), 1 tr
   answered, did not map to the taxonomy. A first attempt with a 1000-token cap was truncated because this model spends
   tokens on reasoning; `chat_template_kwargs.enable_thinking=false` is now sent (not confirmed to be honoured by NIM).
 - No conclusion about model accuracy can be drawn from this run. Report: `evaluation/results/nvidia_1trial_2scenarios.json`.
+
+**Re-run after listing the taxonomy in the prompt and raising the timeout to 60 s** (same model and settings, 1 trial):
+**1/2 exact**, recall 1.0, precision 0.67, citation validity 1.0, model output validity 1.0, 0 timeouts, 0 retries,
+tokens 11894 in / 2678 out. Both scenarios now use valid categories. The remaining miss is the correct `db_failure@payments`
+plus an extra `dependency_timeout@orders`, which the scorer counts as a false positive. Still n=2, so
+this shows the label and timeout failures are fixed, not that the model is accurate. The report file above holds this run.
 
 Raw reports: `evaluation/results/inprocess.json` (current; the earlier 14-scenario run is kept as
 `inprocess_14scenarios_before_scoping.json`), `evaluation/results/live_final_1trial.json` (current live run),

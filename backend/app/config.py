@@ -72,7 +72,7 @@ class Settings(BaseSettings):
     anthropic_api_key: SecretStr | None = None  # SecretStr: never printed by repr, logs or settings dumps
     nvidia_api_key: SecretStr | None = None
     nvidia_model: str = "nvidia/nemotron-3.5-super-vl-120b-a12b"
-    llm_timeout_s: float = Field(default=30.0, gt=0)  # per HTTP attempt
+    llm_timeout_s: float = Field(default=60.0, gt=0)  # per HTTP attempt
     llm_max_attempts: int = Field(default=3, ge=1, le=6)  # HTTP attempts per model call (retries are bounded)
     llm_max_output_tokens: int = Field(default=2000, ge=256, le=8000)
     llm_max_input_chars: int = Field(default=60_000, ge=2_000)  # evidence beyond this is not sent, and is reported
