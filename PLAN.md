@@ -2,7 +2,7 @@
 
 AI agent investigates microservice incidents from logs, metrics and traces, produces evidence-backed root causes, and proposes recovery actions that need human approval.
 
-Env checked: Python 3.11.9, Node 26.13, Docker 29.9 (no git repo yet).
+Env checked: Python 3.11.9, Node 26.13, Docker 29.9. Git history: baseline plus Phases A-F as seven commits (no remote, so CI has not run on GitHub).
 
 ## Structure
 ```
@@ -31,5 +31,15 @@ docker-compose.yml                         (later)
 6. **Frontend (React/TS).** ✅ Done. Incident list, investigation timeline with evidence and root-cause views, approve/reject UI, live progress. *Done when: the type-check and component tests pass, and a manual walkthrough works.* (Component tests and the API flow are verified; the rendered UI has not been checked in a browser.)
 7. **Observability + packaging.** ✅ Done. One `docker compose up -d --build` runs backend, frontend, simulator, PostgreSQL, collector, Prometheus, Loki, Tempo and Grafana with health checks, volumes and restart policies. Grafana has provisioned datasources and three dashboards (service metrics, logs and traces, OpsPilot backend); OpsPilot instruments itself with OpenTelemetry (traces, metrics, logs); `evaluation/` is the fault-injection evaluation harness (results in `evaluation/results/`); `README.md` documents setup, demo, testing and limitations.
 
+## Hardening phases (after Phase 7)
+A. ✅ **Quality gate.** Pinned dev lock, `make check`, GitHub Actions CI (unrun: no remote), coverage artifact untracked, ruff gate `E9,F`.
+B. ✅ **Durable investigation runs.** DB-backed queue, idempotency keys, per-incident run guard, leases, retries, crash-safe worker (`app/worker.py`, `agent/runs.py`).
+C. ✅ **LLM contract.** Provider-independent interface, schema-validated Anthropic provider with bounded retries, token budgets and prompt-injection sanitising. Offline-tested only; never run against the live API.
+D. ✅ **Incident-scoped evidence.** Telemetry scoped by incident, time window and services; provenance, truncation and gap reporting; explicit handling of bad telemetry.
+E. ✅ **Post-action verification.** Recovery checked against incident-scoped telemetry, outcome recorded in the audit trail, next steps proposed but never auto-executed.
+F. ✅ **Secure execution boundary.** Role-gated endpoints, protected approval/execution records (Postgres triggers), simulator control token, rate limits, security regression tests.
+
+Next: one capped live-LLM evaluation run (not yet approved or executed), then a CI run once a remote exists.
+
 ## Out of scope (until requested)
-SSO, TLS termination, token rotation and rate limiting (bearer-token auth with viewer/operator/approver roles exists), multi-tenancy, real cloud remediation, Kubernetes, alert-source integrations (PagerDuty etc.).
+SSO, TLS termination and token rotation (bearer-token auth with viewer/operator/approver roles and in-process rate limiting exist), multi-tenancy, real cloud remediation, Kubernetes, alert-source integrations (PagerDuty etc.).

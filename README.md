@@ -277,14 +277,14 @@ cd simulator && python -m pytest
 cd frontend && npm ci && npm test && npm run build
 ```
 
-Last verified on 2026-11-25 (stub LLM; Docker stack running for the live items):
+Counts refreshed 2026-12-04 (stub LLM). Frontend: measured today. Backend and simulator: counts from the Phase F session record; not re-run today because the audit environment lacks `opentelemetry-sdk`. Live-stack and evaluation rows are from 2026-11-25 and predate Phases B-F:
 
 | Suite | Result |
 |---|---|
-| Backend (`backend`) | 146 passed, 1 skipped (the Postgres migration test needs a disposable database URL) |
-| Simulator, no stack (`simulator`) | 52 passed, 3 skipped (the live-stack tests) |
+| Backend (`backend`) | 246 (session record; the Postgres migration test is skipped unless a disposable database URL is given) |
+| Simulator, no stack (`simulator`) | 64 (session record; live-stack tests skipped without the stack) |
 | Simulator, live stack (`OPSPILOT_TEST_STACK=1`) | 55 passed, 0 skipped |
-| Frontend (`frontend`, `npm test`) | 58 passed (run before the last backend-only change; no frontend files changed since) |
+| Frontend (`frontend`, `npm test`) | 67 passed (measured 2026-12-04, 5 files) |
 | In-process evaluation | 15 scenarios, 14 exact; the masked scenario is the one miss |
 | Live evaluation, 1 trial | 15 scenarios, 14 exact; the masked scenario is the one miss |
 
