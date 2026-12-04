@@ -123,4 +123,14 @@ def get_llm(settings: Settings) -> LLM:
             max_attempts=settings.llm_max_attempts, max_output_tokens=settings.llm_max_output_tokens,
             max_input_chars=settings.llm_max_input_chars, backoff_s=settings.llm_backoff_s,
         )
+    if settings.llm_provider == "nvidia":
+        if settings.nvidia_api_key is None or not settings.nvidia_api_key.get_secret_value():
+            raise LLMError("OPSPILOT_NVIDIA_API_KEY is not set", "auth", retryable=False)
+        from app.agent.openai_compat import OpenAICompatLLM
+
+        return OpenAICompatLLM(
+            settings.nvidia_api_key, settings.nvidia_model, timeout_s=settings.llm_timeout_s,
+            max_attempts=settings.llm_max_attempts, max_output_tokens=settings.llm_max_output_tokens,
+            max_input_chars=settings.llm_max_input_chars, backoff_s=settings.llm_backoff_s,
+        )
     raise ValueError(f"unknown llm_provider: {settings.llm_provider!r}")

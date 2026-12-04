@@ -182,7 +182,7 @@ def format_table(report: dict) -> str:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--mode", choices=["inprocess", "live"], default="inprocess")
-    ap.add_argument("--llm", choices=["stub", "anthropic"], default="stub")
+    ap.add_argument("--llm", choices=["stub", "anthropic", "nvidia"], default="stub")
     ap.add_argument("--trials", type=int, default=1)
     ap.add_argument("--settle", type=float, default=35.0, help="live mode: seconds to wait for telemetry")
     ap.add_argument("--only", help="run scenarios whose name contains this text")

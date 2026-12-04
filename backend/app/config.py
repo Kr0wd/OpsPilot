@@ -66,10 +66,12 @@ class Settings(BaseSettings):
         "orders": "http://localhost:8002",
         "payments": "http://localhost:8003",
     }
-    # Investigation LLM: "stub" (deterministic, offline) or "anthropic".
+    # Investigation LLM: "stub" (deterministic, offline), "anthropic" or "nvidia" (NIM, OpenAI-compatible).
     llm_provider: str = "stub"
     llm_model: str = "claude-sonnet-5-5"
     anthropic_api_key: SecretStr | None = None  # SecretStr: never printed by repr, logs or settings dumps
+    nvidia_api_key: SecretStr | None = None
+    nvidia_model: str = "nvidia/nemotron-3.5-super-vl-120b-a12b"
     llm_timeout_s: float = Field(default=30.0, gt=0)  # per HTTP attempt
     llm_max_attempts: int = Field(default=3, ge=1, le=6)  # HTTP attempts per model call (retries are bounded)
     llm_max_output_tokens: int = Field(default=2000, ge=256, le=8000)

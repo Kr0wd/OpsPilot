@@ -413,3 +413,52 @@ def test_provider_notes_become_gaps_in_the_result():
 def test_response_models_reject_unbounded_collections():
     with pytest.raises(Exception):
         HypothesesResponse.model_validate({"hypotheses": [HYP["hypotheses"][0]] * 100})
+
+
+# ---- OpenAI-compatible provider (NVIDIA NIM) ----
+def oa_reply(name, data, *, finish="tool_calls", usage=(11, 7), raw=None):
+    args = raw if raw is not None else json.dumps(data)
+    return httpx.Response(200, json={
+        "choices": [{"finish_reason": finish, "message": {"tool_calls": [{"function": {"name": name, "arguments": args}}]}}],
+        "usage": {"prompt_tokens": usage[0], "completion_tokens": usage[1]},
+    })
+
+
+def oa_make(script, **kw):
+    from app.agent.openai_compat import OpenAICompatLLM
+
+    return OpenAICompatLLM(KEY, "nvidia/test-model", httpx.Client(transport=httpx.MockTransport(script)), sleep=lambda s: None, **kw)
+
+
+def test_openai_compat_returns_drafts_sends_bearer_auth_and_forces_the_tool():
+    script = Script(oa_reply("submit_hypotheses", HYP))
+    llm = oa_make(script)
+    drafts = llm.hypothesize(INFO, [ev("db down")])
+    assert drafts[0].category == "db_failure" and (llm.stats.input_tokens, llm.stats.output_tokens) == (11, 7)
+    r = script.requests[0]
+    assert r.headers["authorization"] == f"Bearer {KEY}" and "integrate.api.nvidia.com" in str(r.url)
+    sent = json.loads(r.content)
+    assert sent["tool_choice"]["function"]["name"] == "submit_hypotheses" and sent["max_tokens"] == 2000 and sent["chat_template_kwargs"] == {"enable_thinking": False}
+
+
+@pytest.mark.parametrize("reply, kind", [
+    (oa_reply("submit_hypotheses", None, raw="not json"), "invalid_output"),
+    (oa_reply("submit_hypotheses", {"hypotheses": "x"}), "invalid_output"),
+    (oa_reply("other_tool", HYP), "invalid_output"),
+    (oa_reply("submit_hypotheses", HYP, finish="length"), "truncated"),
+    (httpx.Response(401), "auth"),
+    (httpx.Response(429), "rate_limited"),
+])
+def test_openai_compat_failures_are_typed_and_bounded(reply, kind):
+    llm = oa_make(Script(reply), max_attempts=2)
+    with pytest.raises(LLMError) as e:
+        llm.hypothesize(INFO, [ev("x")])
+    assert e.value.kind == kind and llm.stats.attempts <= 2
+
+
+def test_get_llm_nvidia_needs_a_key_and_never_leaks_it():
+    with pytest.raises(LLMError) as e:
+        get_llm(Settings(llm_provider="nvidia", nvidia_api_key=None))
+    assert e.value.kind == "auth" and not e.value.retryable
+    llm = get_llm(Settings(llm_provider="nvidia", nvidia_api_key=KEY))
+    assert KEY not in repr(llm) and llm._model == "nvidia/nemotron-3.5-super-vl-120b-a12b"
