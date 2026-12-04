@@ -88,7 +88,7 @@ class AnthropicLLM:
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
-        self.__key = api_key.get_secret_value() if isinstance(api_key, SecretStr) else api_key
+        self._key = api_key.get_secret_value() if isinstance(api_key, SecretStr) else api_key
         self._model = model
         self._client = client or httpx.Client()
         self._timeout, self._max_attempts, self._max_out = timeout_s, max(1, max_attempts), max_output_tokens
@@ -126,24 +126,14 @@ class AnthropicLLM:
     # ---- transport ----
     def _call(self, spec: tuple[str, str, type[BaseModel]], payload: dict) -> BaseModel:
         tool, task, model = spec
-        body = {
-            "model": self._model,
-            "max_tokens": self._max_out,
-            "system": SYSTEM,
-            "tools": [{"name": tool, "description": task, "input_schema": model.model_json_schema()}],
-            "tool_choice": {"type": "tool", "name": tool},
-            "messages": [{"role": "user", "content": json.dumps({"task": task, **payload}, ensure_ascii=True)}],
-        }
+        body, headers = self._build(tool, task, model, payload)
         self.stats.calls += 1
         started, last = self._clock(), LLMError("model request failed")
         for attempt in range(1, self._max_attempts + 1):
             self.stats.attempts += 1
             retry_after: float | None = None
             try:
-                resp = self._client.post(
-                    self.URL, json=body, timeout=self._timeout,
-                    headers={"x-api-key": self.__key, "anthropic-version": "2023-06-01"},
-                )
+                resp = self._client.post(self.URL, json=body, timeout=self._timeout, headers=headers)
             except httpx.TimeoutException:
                 self.stats.timeouts += 1
                 last = LLMError("model request timed out", "timeout")
@@ -183,8 +173,28 @@ class AnthropicLLM:
         self._fail()
         raise last
 
+    def _build(self, tool: str, task: str, model: type[BaseModel], payload: dict) -> tuple[dict, dict]:
+        body = {
+            "model": self._model,
+            "max_tokens": self._max_out,
+            "system": SYSTEM,
+            "tools": [{"name": tool, "description": task, "input_schema": model.model_json_schema()}],
+            "tool_choice": {"type": "tool", "name": tool},
+            "messages": [{"role": "user", "content": json.dumps({"task": task, **payload}, ensure_ascii=True)}],
+        }
+        return body, {"x-api-key": self._key, "anthropic-version": "2023-06-01"}
+
     def _fail(self) -> None:
         self.stats.failures += 1
+
+    def _extract(self, data: dict, tool: str) -> list:
+        """Provider-specific: add token usage to stats, raise LLMError("truncated") if cut off, return tool inputs."""
+        usage = data.get("usage") or {}
+        self.stats.input_tokens += int(usage.get("input_tokens") or 0)
+        self.stats.output_tokens += int(usage.get("output_tokens") or 0)
+        if data.get("stop_reason") == "max_tokens":
+            raise LLMError("model output was cut off by the token limit", "truncated")
+        return [b.get("input") for b in data["content"] if isinstance(b, dict) and b.get("type") == "tool_use" and b.get("name") == tool]
 
     def _parse(self, resp: httpx.Response, tool: str, model: type[BaseModel]) -> BaseModel:
         def invalid(message: str, kind: str = "invalid_output") -> LLMError:
@@ -192,21 +202,15 @@ class AnthropicLLM:
             return LLMError(message, kind)
 
         try:
-            data = resp.json()
-            usage = data.get("usage") or {}
-            self.stats.input_tokens += int(usage.get("input_tokens") or 0)
-            self.stats.output_tokens += int(usage.get("output_tokens") or 0)
-            if data.get("stop_reason") == "max_tokens":
-                raise invalid("model output was cut off by the token limit", "truncated")
-            blocks = [b for b in data["content"] if isinstance(b, dict) and b.get("type") == "tool_use" and b.get("name") == tool]
-        except LLMError:
-            raise
+            inputs = self._extract(resp.json(), tool)
+        except LLMError as e:
+            raise invalid(str(e), e.kind) from None
         except (ValueError, KeyError, TypeError, AttributeError):
             raise invalid("model response was not the expected structure") from None
-        if len(blocks) != 1:
-            raise invalid(f"model did not call the required tool exactly once (found {len(blocks)})")
+        if len(inputs) != 1:
+            raise invalid(f"model did not call the required tool exactly once (found {len(inputs)})")
         try:
-            parsed = model.model_validate(blocks[0].get("input"))
+            parsed = model.model_validate(inputs[0])
         except ValidationError as e:
             raise invalid(f"model output violated the schema: {describe(e)}") from None
         self.stats.valid += 1
