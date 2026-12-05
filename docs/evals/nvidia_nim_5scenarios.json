@@ -1,0 +1,337 @@
+{
+  "mode": "inprocess",
+  "llm": "nvidia",
+  "trials": 1,
+  "settle_seconds": null,
+  "created_at": "2026-12-05T08:32:20+00:00",
+  "aggregate": {
+    "runs": 5,
+    "exact_match_accuracy": 0.4,
+    "exact_match_accuracy_excluding_masked": 0.4,
+    "masked_scenario_runs": 0,
+    "masked_blind_spot_disclosure_rate": null,
+    "precision": 0.5,
+    "recall": 0.6667,
+    "f1": 0.5714,
+    "true_positives": 4,
+    "false_positives": 4,
+    "false_negatives": 2,
+    "top1_hit_rate_on_fault_scenarios": 0.8,
+    "false_alarm_rate_on_no_fault_scenarios": null,
+    "citation_validity": 1.0,
+    "mean_confidence_correct": 0.85,
+    "mean_confidence_incorrect": 0.575,
+    "evidence_items": 59,
+    "foreign_evidence_items": 0,
+    "evidence_isolation_rate": 1.0,
+    "failed_runs": 0,
+    "run_failure_rate": 0.0,
+    "failures_by_kind": {},
+    "exact_match_accuracy_on_completed_runs": 0.4,
+    "mean_investigation_seconds": 9.914
+  },
+  "llm_calls": {
+    "calls": 10,
+    "attempts": 10,
+    "valid": 10,
+    "invalid_output": 0,
+    "retries": 0,
+    "timeouts": 0,
+    "rate_limits": 0,
+    "server_errors": 0,
+    "failures": 0,
+    "input_tokens": 24237,
+    "output_tokens": 5552,
+    "output_validity_rate": 1.0,
+    "retry_rate": 0.0,
+    "call_failure_rate": 0.0
+  },
+  "results": [
+    {
+      "scenario": "db_failure@payments",
+      "expected": [
+        [
+          "db_failure",
+          "payments"
+        ]
+      ],
+      "hypotheses": [
+        {
+          "category": "db_failure",
+          "service": "payments",
+          "confidence": 0.95,
+          "evidence_ids": [
+            "3caf03a1-05c8-479c-bcf5-5fab46494566",
+            "85e45b1c-9c53-4d16-8cfc-96b8dce7c6a6",
+            "c68a815c-2b03-4e62-a3dc-d07c9e8ce6b9",
+            "392544d1-b4ac-4c80-b301-5349803e6f74",
+            "27d9979a-c491-4344-9c21-8b0f74411744",
+            "1f30b5ba-a491-4a7a-b2a6-13169a777cee",
+            "70d2db24-a7a5-43cf-b6b3-f7b511c7b3c9",
+            "f1e871cf-3ffb-4086-86ae-ef5367411ff1",
+            "556102ea-1070-43f6-959e-8fe75fd1e521",
+            "99f568d7-0a2a-4b0c-8f37-19ca3263c4cd"
+          ]
+        },
+        {
+          "category": "dependency_timeout",
+          "service": "orders",
+          "confidence": 0.6,
+          "evidence_ids": [
+            "556102ea-1070-43f6-959e-8fe75fd1e521",
+            "99f568d7-0a2a-4b0c-8f37-19ca3263c4cd",
+            "27d9979a-c491-4344-9c21-8b0f74411744",
+            "70d2db24-a7a5-43cf-b6b3-f7b511c7b3c9",
+            "f1e871cf-3ffb-4086-86ae-ef5367411ff1"
+          ]
+        },
+        {
+          "category": "config_error",
+          "service": "payments",
+          "confidence": 0.3,
+          "evidence_ids": [
+            "3caf03a1-05c8-479c-bcf5-5fab46494566",
+            "85e45b1c-9c53-4d16-8cfc-96b8dce7c6a6"
+          ]
+        }
+      ],
+      "evidence_ids": 16,
+      "outcome": "root_cause_identified",
+      "seconds": 17.334,
+      "trial": 0,
+      "masked": "",
+      "gaps": [],
+      "evidence_items": 16,
+      "foreign_evidence": 0,
+      "failure": "",
+      "predicted": [
+        [
+          "db_failure",
+          "payments"
+        ],
+        [
+          "dependency_timeout",
+          "orders"
+        ]
+      ],
+      "exact": false
+    },
+    {
+      "scenario": "redis_outage@orders",
+      "expected": [
+        [
+          "redis_outage",
+          "orders"
+        ]
+      ],
+      "hypotheses": [
+        {
+          "category": "redis_outage",
+          "service": "orders",
+          "confidence": 0.95,
+          "evidence_ids": [
+            "954192f8-daee-4cfa-b7fd-8366d188d2d5",
+            "83ce477f-9663-41c8-9910-a9658f95416e",
+            "b48eec35-3dfd-42fb-b59e-dc8c35269319",
+            "15f9ecfd-8deb-4a54-96bd-fffe821b411e",
+            "e6af4498-a429-4e13-a28f-633f13ac5b6c"
+          ]
+        },
+        {
+          "category": "config_error",
+          "service": "orders",
+          "confidence": 0.3,
+          "evidence_ids": [
+            "1cbd73a5-5754-47ee-a4c2-97456e84a0b8"
+          ]
+        }
+      ],
+      "evidence_ids": 6,
+      "outcome": "root_cause_identified",
+      "seconds": 9.519,
+      "trial": 0,
+      "masked": "",
+      "gaps": [],
+      "evidence_items": 6,
+      "foreign_evidence": 0,
+      "failure": "",
+      "predicted": [
+        [
+          "redis_outage",
+          "orders"
+        ]
+      ],
+      "exact": true
+    },
+    {
+      "scenario": "timeout orders->payments",
+      "expected": [
+        [
+          "dependency_timeout",
+          "payments"
+        ]
+      ],
+      "hypotheses": [
+        {
+          "category": "dependency_timeout",
+          "service": "orders",
+          "confidence": 0.95,
+          "evidence_ids": [
+            "dbd93d8e-e405-49e2-a262-827ebcb2e4a8",
+            "cf7e47ce-2eba-4b8c-84b6-2a4672df0ea2",
+            "2fc746de-2eac-4740-a139-dc2f564a1bb9",
+            "aace62c0-8f4f-4591-9488-78d69806b834",
+            "067eaa3d-a2fc-4abb-b04b-2c6faa9ad6aa",
+            "8a1f8927-d371-4e30-965d-177e909be3ee",
+            "9e47f1a1-4cfa-4aaa-820a-6996170f7d66",
+            "55971ed6-1b5e-4b0d-84b0-69fe178a30bd"
+          ]
+        },
+        {
+          "category": "config_error",
+          "service": "orders",
+          "confidence": 0.6,
+          "evidence_ids": [
+            "5d062d70-7a45-4582-aa64-5bf5eca9b30c",
+            "dbd93d8e-e405-49e2-a262-827ebcb2e4a8",
+            "cf7e47ce-2eba-4b8c-84b6-2a4672df0ea2"
+          ]
+        }
+      ],
+      "evidence_ids": 12,
+      "outcome": "root_cause_identified",
+      "seconds": 8.752,
+      "trial": 0,
+      "masked": "",
+      "gaps": [
+        "services behind orders may have faults masked: it rejects every request, so they receive no traffic and show nothing until it is fixed. Re-investigate after recovery"
+      ],
+      "evidence_items": 12,
+      "foreign_evidence": 0,
+      "failure": "",
+      "predicted": [
+        [
+          "config_error",
+          "orders"
+        ],
+        [
+          "dependency_timeout",
+          "orders"
+        ]
+      ],
+      "exact": false
+    },
+    {
+      "scenario": "config_error@gateway",
+      "expected": [
+        [
+          "config_error",
+          "gateway"
+        ]
+      ],
+      "hypotheses": [
+        {
+          "category": "config_error",
+          "service": "gateway",
+          "confidence": 0.95,
+          "evidence_ids": [
+            "4d5a7415-a702-4d98-99e7-231a3176fb88",
+            "0496a601-24a1-4401-a121-9b863cbb22e8",
+            "e9bb242d-c49c-4a6a-83e6-28b956cc57c7",
+            "4a0162c1-e0eb-449f-9118-ae9bb3a81f70",
+            "ece1dddb-f681-4072-86ed-d1f50a76a0ee"
+          ]
+        }
+      ],
+      "evidence_ids": 6,
+      "outcome": "root_cause_identified",
+      "seconds": 5.882,
+      "trial": 0,
+      "masked": "",
+      "gaps": [
+        "services behind gateway may have faults masked: it rejects every request, so they receive no traffic and show nothing until it is fixed. Re-investigate after recovery"
+      ],
+      "evidence_items": 6,
+      "foreign_evidence": 0,
+      "failure": "",
+      "predicted": [
+        [
+          "config_error",
+          "gateway"
+        ]
+      ],
+      "exact": true
+    },
+    {
+      "scenario": "multi: redis@orders + db@payments",
+      "expected": [
+        [
+          "db_failure",
+          "payments"
+        ],
+        [
+          "redis_outage",
+          "orders"
+        ]
+      ],
+      "hypotheses": [
+        {
+          "category": "db_failure",
+          "service": "payments",
+          "confidence": 0.95,
+          "evidence_ids": [
+            "8f3f77c9-94b5-43ec-89ae-9b67067261b3",
+            "f8d25580-afac-4c38-bbb3-996ebd40bec4",
+            "1e4c4cb2-163d-4684-9e08-ca7e7bb3c05f",
+            "dce5d821-7192-431c-9dd5-9d02e44c29b7",
+            "2e8fde1d-c2e1-4488-9f70-018847173d69",
+            "356a8e76-b174-41e4-abd3-f27819c5072b",
+            "3029a699-a2e5-4c84-947f-73f7ed8f2bd5",
+            "78282799-529c-4128-96f0-d26b079144f2"
+          ]
+        },
+        {
+          "category": "dependency_timeout",
+          "service": "orders",
+          "confidence": 0.7,
+          "evidence_ids": [
+            "2e8fde1d-c2e1-4488-9f70-018847173d69",
+            "356a8e76-b174-41e4-abd3-f27819c5072b",
+            "3029a699-a2e5-4c84-947f-73f7ed8f2bd5",
+            "78282799-529c-4128-96f0-d26b079144f2",
+            "caed8952-ec0e-4b0d-ae19-d095e73c0f73"
+          ]
+        },
+        {
+          "category": "redis_outage",
+          "service": "orders",
+          "confidence": 0.45,
+          "evidence_ids": [
+            "dda136e9-b156-4c1b-a1d8-b0d94ac3a9b9",
+            "b73f84f9-62d0-4abb-bea4-d56c63427518"
+          ]
+        }
+      ],
+      "evidence_ids": 19,
+      "outcome": "root_cause_identified",
+      "seconds": 8.083,
+      "trial": 0,
+      "masked": "",
+      "gaps": [],
+      "evidence_items": 19,
+      "foreign_evidence": 0,
+      "failure": "",
+      "predicted": [
+        [
+          "db_failure",
+          "payments"
+        ],
+        [
+          "dependency_timeout",
+          "orders"
+        ]
+      ],
+      "exact": false
+    }
+  ]
+}

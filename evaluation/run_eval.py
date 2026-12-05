@@ -185,7 +185,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--llm", choices=["stub", "anthropic", "nvidia"], default="stub")
     ap.add_argument("--trials", type=int, default=1)
     ap.add_argument("--settle", type=float, default=35.0, help="live mode: seconds to wait for telemetry")
-    ap.add_argument("--only", help="run scenarios whose name contains this text")
+    ap.add_argument("--only", help="run scenarios whose name contains this text, or exactly one of several joined by |")
     ap.add_argument("--out", type=Path, help="write the JSON report here")
     args = ap.parse_args(argv)
 
@@ -196,7 +196,9 @@ def main(argv: list[str] | None = None) -> int:
         from app.telemetry.stack import StackTelemetrySource
 
         source = StackTelemetrySource.from_settings(settings)
-    chosen = [s for s in SCENARIOS if not args.only or args.only in s.name]
+    # "--only A|B|C" selects those exact scenario names; a single value without "|" is a substring filter.
+    names = args.only.split("|") if args.only and "|" in args.only else None
+    chosen = [s for s in SCENARIOS if not args.only or (s.name in names if names else args.only in s.name)]
 
     results: list[ScenarioResult] = []
     for trial in range(args.trials):

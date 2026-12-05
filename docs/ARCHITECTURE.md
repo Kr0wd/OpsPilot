@@ -27,4 +27,4 @@ frontend (React/TS) -> API with bearer auth and viewer/operator/approver roles
 - **Audit:** approvals, executions and verifications are recorded; update/delete is blocked by Postgres triggers.
 
 ## Limits
-Stub LLM is the tested default; the Anthropic provider has not run live. CI has not run (no remote). No SSO, TLS, multi-tenancy or external security review.
+Stub LLM is the tested default; the Anthropic provider has not run live. The `ci` workflow ran once on GitHub (push to `main`, 2026-12-04, success); live NVIDIA NIM results are in `docs/evals/nvidia_nim_5scenarios.json`. No SSO, TLS, multi-tenancy or external security review.

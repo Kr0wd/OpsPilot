@@ -2,7 +2,7 @@
 
 AI agent investigates microservice incidents from logs, metrics and traces, produces evidence-backed root causes, and proposes recovery actions that need human approval.
 
-Env checked: Python 3.11.9, Node 26.13, Docker 29.9. Git history: baseline plus Phases A-F as seven commits (no remote, so CI has not run on GitHub).
+Env checked: Python 3.11.9, Node 26.13, Docker 29.9. Git history: baseline plus Phases A-F as seven commits (origin is `Kr0wd/OpsPilot`; the `ci` workflow ran once on push to `main`, 2026-12-04, and succeeded at `0860cd2`).
 
 ## Structure
 ```
@@ -32,14 +32,14 @@ docker-compose.yml                         (later)
 7. **Observability + packaging.** ✅ Done. One `docker compose up -d --build` runs backend, frontend, simulator, PostgreSQL, collector, Prometheus, Loki, Tempo and Grafana with health checks, volumes and restart policies. Grafana has provisioned datasources and three dashboards (service metrics, logs and traces, OpsPilot backend); OpsPilot instruments itself with OpenTelemetry (traces, metrics, logs); `evaluation/` is the fault-injection evaluation harness (results in `evaluation/results/`); `README.md` documents setup, demo, testing and limitations.
 
 ## Hardening phases (after Phase 7)
-A. ✅ **Quality gate.** Pinned dev lock, `make check`, GitHub Actions CI (unrun: no remote), coverage artifact untracked, ruff gate `E9,F`.
+A. ✅ **Quality gate.** Pinned dev lock, `make check`, GitHub Actions CI (ran once on GitHub, 2026-12-04: success), coverage artifact untracked, ruff gate `E9,F`.
 B. ✅ **Durable investigation runs.** DB-backed queue, idempotency keys, per-incident run guard, leases, retries, crash-safe worker (`app/worker.py`, `agent/runs.py`).
 C. ✅ **LLM contract.** Provider-independent interface, schema-validated Anthropic provider with bounded retries, token budgets and prompt-injection sanitising. Offline-tested only; never run against the live API.
 D. ✅ **Incident-scoped evidence.** Telemetry scoped by incident, time window and services; provenance, truncation and gap reporting; explicit handling of bad telemetry.
 E. ✅ **Post-action verification.** Recovery checked against incident-scoped telemetry, outcome recorded in the audit trail, next steps proposed but never auto-executed.
 F. ✅ **Secure execution boundary.** Role-gated endpoints, protected approval/execution records (Postgres triggers), simulator control token, rate limits, security regression tests.
 
-Next: one capped live-LLM evaluation run (not yet approved or executed), then a CI run once a remote exists.
+Done since: a capped live NVIDIA NIM evaluation on 5 scenarios (2026-12-05, `docs/evals/nvidia_nim_5scenarios.json`): exact 0.4, precision 0.5, recall 0.6667. Next: a larger live run (all 15 scenarios, several trials) and a live Anthropic run, neither yet approved or executed.
 
 ## Out of scope (until requested)
 SSO, TLS termination and token rotation (bearer-token auth with viewer/operator/approver roles and in-process rate limiting exist), multi-tenancy, real cloud remediation, Kubernetes, alert-source integrations (PagerDuty etc.).
